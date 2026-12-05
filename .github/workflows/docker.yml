@@ -42,7 +42,7 @@ jobs:
         with:
           repository: ${{ github.repository_owner }}/coauth
           path: coauth
-          ref: 6517de0813b820fb7d9cac138844382ebc741f87
+          ref: main
           token: ${{ secrets.CI_REPO_TOKEN || github.token }}
 
       - name: Check out arkret-rust-sdk
@@ -50,7 +50,7 @@ jobs:
         with:
           repository: ${{ github.repository_owner }}/arkret-rust-sdk
           path: arkret-rust-sdk
-          ref: 5b95a6c57605e601a699a11068d30b9c528561bb
+          ref: main
           token: ${{ secrets.CI_REPO_TOKEN || github.token }}
 
       - name: Check out coland
@@ -58,7 +58,7 @@ jobs:
         with:
           repository: ${{ github.repository_owner }}/coland
           path: coland
-          ref: aac034ed50078c52e71b20edfbe25e903e3aa90d
+          ref: main
           token: ${{ secrets.CI_REPO_TOKEN || github.token }}
 
       - name: Complete Coland build dependency layout

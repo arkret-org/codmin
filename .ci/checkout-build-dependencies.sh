@@ -5,7 +5,6 @@ script_dir="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
 server="${GITHUB_SERVER_URL:-https://github.com}"
 owner="${GITHUB_REPOSITORY_OWNER:-arkret-org}"
 token="${CI_REPO_TOKEN:-}"
-source_file="$script_dir/sibling-sources.json"
 workspace="$(cd -- "$script_dir/../.." && pwd)"
 
 checkout_exact() {
@@ -27,29 +26,26 @@ checkout_exact() {
   mkdir -p -- "$(dirname -- "$destination")"
   git init --quiet "$destination"
   git -C "$destination" remote add origin "$url"
-  if [ -n "$token" ]; then
-    local auth
-    auth="$(printf 'x-access-token:%s' "$token" | base64 | tr -d '\n')"
-    git -c "http.${server}/.extraheader=AUTHORIZATION: basic ${auth}" -C "$destination" fetch --depth 1 origin "$revision"
-  else
-    git -C "$destination" fetch --depth 1 origin "$revision"
-  fi
+  git_with_auth -C "$destination" fetch --depth 1 origin "$revision"
   git -C "$destination" -c advice.detachedHead=false checkout --detach FETCH_HEAD
   [[ "$(git -C "$destination" rev-parse HEAD)" == "$revision" ]] || { echo "Fetched commit differs from the pinned revision" >&2; return 1; }
 }
 
-revision_for() {
-  node - "$source_file" "$1" <<'JS'
-const fs = require('node:fs');
-const [filename, name] = process.argv.slice(2);
-const sources = JSON.parse(fs.readFileSync(filename, 'utf8'));
-const aliases = {'arkret-rust-sdk': 'sdk', 'arkret': 'spec'};
-const revision = sources[name] ?? sources[aliases[name]];
-if (typeof revision !== 'string' || !/^[0-9a-f]{40}$/.test(revision)) {
-  throw new Error(`No immutable source registered for ${name}`);
+git_with_auth() {
+  if [[ -n "$token" ]]; then
+    local auth
+    auth="$(printf 'x-access-token:%s' "$token" | base64 | tr -d '\n')"
+    git -c "http.${server}/.extraheader=AUTHORIZATION: basic ${auth}" "$@"
+  else
+    git "$@"
+  fi
 }
-process.stdout.write(revision);
-JS
+
+revision_for() {
+  local repository="$1" branch="${SIBLING_REF:-main}" result
+  git check-ref-format "refs/heads/$branch" >/dev/null || return
+  result="$(git_with_auth ls-remote --exit-code "${server}/${owner}/${repository}.git" "refs/heads/$branch")" || return
+  printf '%s' "${result%%$'\t'*}"
 }
 
 for repository in arkret-rust-sdk floria arkret garth bridges; do

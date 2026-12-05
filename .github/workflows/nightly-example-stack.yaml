@@ -56,7 +56,7 @@ jobs:
         with:
           repository: ${{ github.repository_owner }}/coauth
           path: coauth
-          ref: c7b37228f2c1e787ce7ca7b87d6862f68bf2719c
+          ref: main
           token: ${{ secrets.CI_REPO_TOKEN || github.token }}
 
       - name: Check out coland
@@ -64,7 +64,7 @@ jobs:
         with:
           repository: ${{ github.repository_owner }}/coland
           path: coland
-          ref: 3cdc2265f5134b7f7c53b563474c58cdc0070d06
+          ref: main
           token: ${{ secrets.CI_REPO_TOKEN || github.token }}
 
       - name: Complete Coland build dependency layout
@@ -82,7 +82,7 @@ jobs:
         with:
           repository: ${{ github.repository_owner }}/floria
           path: floria
-          ref: 74cdcef3be19397ff7b813779c3e1ec734ed487b
+          ref: main
           token: ${{ secrets.CI_REPO_TOKEN || github.token }}
 
       - name: Check out arkret-rust-sdk
@@ -90,7 +90,7 @@ jobs:
         with:
           repository: ${{ github.repository_owner }}/arkret-rust-sdk
           path: arkret-rust-sdk
-          ref: 5a2d1665e1831ff6e6cefe8a0b09a4d37989b611
+          ref: main
           token: ${{ secrets.CI_REPO_TOKEN || github.token }}
 
       # Coauth's package graph includes Cotest's fixture crate and Garth.
@@ -100,7 +100,7 @@ jobs:
         with:
           repository: ${{ github.repository_owner }}/cotest
           path: cotest
-          ref: 6014fd04077aeca6a5f5f5e0dc5e7f84c9a07ec0
+          ref: main
           token: ${{ secrets.CI_REPO_TOKEN || github.token }}
 
       - name: Check out garth
@@ -108,7 +108,7 @@ jobs:
         with:
           repository: ${{ github.repository_owner }}/garth
           path: garth
-          ref: 960e007b4905f91b2ffc52ccf91db0b3cf5ca44d
+          ref: main
           token: ${{ secrets.CI_REPO_TOKEN || github.token }}
 
       - name: Check out arkret
@@ -116,7 +116,7 @@ jobs:
         with:
           repository: ${{ github.repository_owner }}/arkret
           path: arkret
-          ref: fa57d06e1aec58970e588d503621e65ba3445a32
+          ref: main
           token: ${{ secrets.CI_REPO_TOKEN || github.token }}
 
       - name: Provide the spec directory used by the pinned Coauth Dockerfile
