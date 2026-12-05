@@ -12,8 +12,8 @@
 !garth/**
 !bridges
 !bridges/**
-!arkret-spec
-!arkret-spec/**
+!arkret
+!arkret/**
 !codmin
 !codmin/**
 **/target

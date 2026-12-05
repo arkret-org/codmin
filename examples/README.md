@@ -43,7 +43,7 @@ independent Rust release builds do not compete for the runner's memory.
 ```
 arkret/
   arkret-rust-sdk/                      <-- required (path-dep target)
-  arkret-spec/
+  arkret/
   coauth/                                 <-- required (path-dep + image)
   coland/
   floria/

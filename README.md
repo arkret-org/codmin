@@ -92,7 +92,7 @@ wire-breaking list.
 ## Key-backup surface
 
 One further operator surface — see [`CHANGELOG.md`](CHANGELOG.md)
-`[Unreleased]` and [`../arkret-spec`](../arkret-spec) for the
+`[Unreleased]` and [`../arkret`](../arkret) for the
 normative source:
 
 - **Key backup** (`/key-backup`) — recovery policies and receipts from

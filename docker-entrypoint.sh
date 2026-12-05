@@ -175,7 +175,7 @@ if [ -n "$COAUTH_URL" ]; then
     # (no `oauth2` prefix, no separate refresh route — refresh reuses the
     # token endpoint with grant_type=refresh_token). Auth / session
     # endpoints also live under the `gate` trust circle (`/_arkret/gate/...`),
-    # per arkret-spec service-http-binding.md §2.2.
+    # per arkret service-http-binding.md §2.2.
     if can_resolve_url_host "$COAUTH_URL"; then
         write_proxy_location "/auth/" "$COAUTH_URL"
         write_proxy_location "/_arkret/gate/" "$COAUTH_URL"
@@ -213,7 +213,7 @@ if can_resolve_url_host "$COLAND_URL"; then
     # it win over `/_arkret/gate/` regardless of declaration order.
     write_proxy_location "/_arkret/gate/account/logout" "$COLAND_URL"
     # All other `/_arkret/*` trust-circle traffic (self/root/find/peer/open/edge)
-    # terminates on coland, per arkret-spec service-http-binding.md §2.2. The
+    # terminates on coland, per arkret service-http-binding.md §2.2. The
     # `/_arkret/gate/` coauth override above is a longer prefix and wins for
     # auth endpoints.
     write_proxy_location "/_arkret/" "$COLAND_URL"

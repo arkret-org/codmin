@@ -88,11 +88,11 @@ jobs:
           ref: ffc924755307dd76a092c36aedb9c7b464539d9f
           token: ${{ secrets.CI_REPO_TOKEN || github.token }}
 
-      - name: Checkout arkret-spec
+      - name: Checkout arkret
         uses: actions/checkout@v6
         with:
-          repository: ${{ github.repository_owner }}/arkret-spec
-          path: arkret-spec
+          repository: ${{ github.repository_owner }}/arkret
+          path: arkret
           ref: fa57d06e1aec58970e588d503621e65ba3445a32
           token: ${{ secrets.CI_REPO_TOKEN || github.token }}
 

@@ -65,10 +65,10 @@ if ! command -v openssl >/dev/null 2>&1; then
 fi
 
 UMBRELLA_DIR="$(cd "${EXAMPLES_DIR}/../.." && pwd)"
-for sibling in arkret-rust-sdk arkret-spec coauth coland floria codmin cotest garth bridges; do
+for sibling in arkret-rust-sdk arkret coauth coland floria codmin cotest garth bridges; do
     if [[ ! -d "${UMBRELLA_DIR}/${sibling}" ]]; then
         echo "[example-stack/up] missing sibling ${UMBRELLA_DIR}/${sibling}" >&2
-        echo "[example-stack/up] umbrella layout expected: arkret/{arkret-rust-sdk,arkret-spec,coauth,coland,floria,codmin,cotest,garth}/" >&2
+        echo "[example-stack/up] umbrella layout expected: arkret/{arkret-rust-sdk,arkret,coauth,coland,floria,codmin,cotest,garth}/" >&2
         exit 2
     fi
 done

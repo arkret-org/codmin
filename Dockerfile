@@ -47,7 +47,7 @@ COPY coland/ /workspace/coland
 COPY floria/ /workspace/floria
 COPY garth/ /workspace/garth
 COPY bridges/ /workspace/bridges
-COPY arkret-spec/ /workspace/arkret-spec
+COPY arkret/ /workspace/arkret
 COPY codmin/ /workspace/codmin
 
 WORKDIR /workspace/codmin

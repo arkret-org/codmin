@@ -103,7 +103,7 @@ services:
       dockerfile: Dockerfile
       additional_contexts:
         arkret-rust-sdk: ../../arkret-rust-sdk
-        arkret-spec: ../../arkret-spec
+        arkret-spec: ../../arkret
         floria: ../../floria
         garth: ../../garth
         bridges: ../../bridges
