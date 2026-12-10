@@ -798,7 +798,7 @@
   "server_status.rate_burst_request_count": "Burst request capacity",
   "server_status.rate_limit_label": "Rate limit",
   "server_status.rate_max_request_count": "Requests per window",
-  "server_status.rate_window_seconds": "Window (seconds)",
+  "server_status.rate_window_ms": "Window (ms)",
   "server_status.reachable": "Reachable",
   "server_status.resolution_history_head": "Resolution History Head",
   "server_status.resolution_version_id": "Resolution Version",

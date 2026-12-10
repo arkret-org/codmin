@@ -136,7 +136,7 @@ const describe = {
     did_binding_methods: ['session_dpop'],
   },
   limits: {},
-  rate_limit_policy: { policy_version: '1', entries: [] },
+  rate_limit_policy: { policy_tag: '1', entries: [] },
   plaintext_visibility: { max_visibility: 'private_plaintext', data_classes: ['message_content'] },
   verified_profiles: [], interop_surfaces: [{ name: 'federation.bridge', kind: 'external_interop' }],
   development_mode: false,

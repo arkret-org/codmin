@@ -798,7 +798,7 @@
   "server_status.rate_burst_request_count": "突发请求容量",
   "server_status.rate_limit_label": "限速 (rate_limit)",
   "server_status.rate_max_request_count": "每个窗口的请求上限",
-  "server_status.rate_window_seconds": "窗口时长（秒）",
+  "server_status.rate_window_ms": "窗口时长（毫秒）",
   "server_status.reachable": "可达",
   "server_status.resolution_history_head": "Resolution 历史头",
   "server_status.resolution_version_id": "Resolution 版本",

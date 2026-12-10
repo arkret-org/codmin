@@ -617,12 +617,12 @@ fn rate_panel(
         for (key, count) in [
             (
                 "server_status.rate_max_request_count",
-                entry.max_request_count,
+                entry.max_request_count.map(u64::from),
             ),
-            ("server_status.rate_window_seconds", entry.window_seconds),
+            ("server_status.rate_window_ms", entry.window_ms),
             (
                 "server_status.rate_burst_request_count",
-                entry.burst_request_count,
+                entry.burst_request_count.map(u64::from),
             ),
         ] {
             if let Some(count) = count {

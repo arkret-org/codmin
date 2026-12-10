@@ -124,7 +124,7 @@ mod tests {
                     "implemented_surfaces": ["station", "events_api_minimal"]
                 }
             },
-            "rate_limit_policy": { "policy_version": "1", "entries": [] },
+            "rate_limit_policy": { "policy_tag": "1", "entries": [] },
             "plaintext_visibility": { "max_visibility": "private_plaintext", "data_classes": ["message_content"] },
             "verified_profiles": [],
             "interop_surfaces": [{

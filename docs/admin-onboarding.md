@@ -190,15 +190,15 @@ Notes:
 
 ```text
 [review current policy]
-    │  /policies/recovery → opens the principal's policy_version stack
-    │  - read the active version (highest policy_version)
+    │  /policies/recovery → opens the principal's policy_revision stack
+    │  - read the active version (highest policy_revision)
     │  - confirm proof_kinds set is current
     │  - inspect the witness inventory (DeviceQuorum, RecoveryUnlock,
     │    TrustedRecoveryService, PrincipalSigning rows)
     ▼
 [draft new policy]
     │  "New revision" button
-    │  - new policy_version = prev + 1 (form pre-fills)
+    │  - new policy_revision = prev + 1 (form pre-fills)
     │  - edit proof_kinds (add / remove witness types)
     │  - edit body fields (threshold, witness set, freshness window)
     │  - save draft (not yet submitted)

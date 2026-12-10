@@ -71,7 +71,7 @@ pub fn page(scope: &Scope, theme: sapid::Theme) -> impl Widget + use<> {
                             theme.clone(),
                             &[
                                 "policy_id",
-                                "version",
+                                "policy_revision",
                                 "trust_domain",
                                 "methods",
                                 "issued_at",
@@ -83,7 +83,7 @@ pub fn page(scope: &Scope, theme: sapid::Theme) -> impl Widget + use<> {
                                         p::mono(row.policy_id.as_str()),
                                         p::badge(
                                             theme.clone(),
-                                            format!("v{}", row.version),
+                                            format!("v{}", row.policy_revision),
                                             "neutral",
                                         ),
                                         p::mono(row.trust_domain.as_str()),
