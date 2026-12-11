@@ -1015,41 +1015,6 @@ html.dark .stat-caption.online {
     border: 1px solid transparent;
 }
 
-.status-success {
-    background: #e4f3eb;
-    color: #286b4c;
-}
-
-.status-danger {
-    background: #fbe7eb;
-    color: #a02741;
-}
-
-.status-warning {
-    background: #fff2d9;
-    color: #845510;
-}
-
-.status-neutral {
-    background: var(--accent-soft);
-    color: var(--muted);
-}
-
-html.dark .status-success {
-    background: #233a2b;
-    color: #a7d9b7;
-}
-
-html.dark .status-danger {
-    background: #482632;
-    color: #f4b0bf;
-}
-
-html.dark .status-warning {
-    background: #40341f;
-    color: #efd29b;
-}
-
 .coauth-page-content {
     gap: 24px;
     min-width: 0;
