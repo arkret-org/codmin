@@ -246,31 +246,25 @@ fn operations(theme: sapid::Theme) -> View {
                 view()
                     .class("organization-impact-notice")
                     .style(
-                        Style {
-                            background: Some(theme.canvas),
-                            ..Style::new()
-                        }
-                        .display(Display::Flex)
-                        .flex_direction(FlexDirection::Column)
-                        .gap(4.0)
-                        .padding(Edges {
-                            top: 8.0,
-                            right: 12.0,
-                            bottom: 8.0,
-                            left: 12.0,
-                        })
-                        .border_width(Edges::all(1.0))
-                        .border_color(theme.border)
-                        .border_style(glory::style::BorderStyle::Solid)
-                        .radius(6.0),
+                        Style::new()
+                            .background(theme.canvas)
+                            .display(Display::Flex)
+                            .flex_direction(FlexDirection::Column)
+                            .gap(4.0)
+                            .padding(Edges {
+                                top: 8.0,
+                                right: 12.0,
+                                bottom: 8.0,
+                                left: 12.0,
+                            })
+                            .border_width(Edges::all(1.0))
+                            .border_color(theme.border)
+                            .border_style(glory::style::BorderStyle::Solid)
+                            .radius(6.0),
                     )
                     .fill((
                         text()
-                            .style(Style {
-                                font_size: Some(14.0),
-                                font_weight: Some(600.0),
-                                ..Style::new()
-                            })
+                            .style(Style::new().font_size(14.0).font_weight(600.0))
                             .content(t("realm_organization.impact_title")),
                         sapid::text_list()
                             .theme(theme.clone())

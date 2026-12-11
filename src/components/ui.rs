@@ -201,13 +201,13 @@ pub fn heading(title: impl Into<String>) -> View {
         text()
             .kind(TextKind::Heading(1))
             .class("admin-page-title")
-            .style(Style {
-                font_size: Some(24.0),
-                line_height: Some(32.0),
-                font_weight: Some(700.0),
-                margin: Some(Edges::all(0.0)),
-                ..Style::new()
-            })
+            .style(
+                Style::new()
+                    .font_size(24.0)
+                    .line_height(32.0)
+                    .font_weight(700.0)
+                    .margin(Edges::all(0.0)),
+            )
             .content(title.into()),
     )
 }
@@ -217,17 +217,17 @@ pub fn auth_frame(max_width: f64, children: Vec<View>) -> View {
         view()
             .role(Role::Main)
             .class("auth-page")
-            .style(Style {
-                display: Some(Display::Flex),
-                flex_direction: Some(FlexDirection::Column),
-                width: Some(Length::Percent(100.0)),
-                max_width: Some(Limit::None),
-                align: Some(Align::Center),
-                justify: Some(Justify::Center),
-                padding: Some(Edges::all(16.0)),
-                margin: Some(Edges::all(0.0)),
-                ..Style::new()
-            })
+            .style(
+                Style::new()
+                    .display(Display::Flex)
+                    .flex_direction(FlexDirection::Column)
+                    .width(Length::Percent(100.0))
+                    .max_width(Limit::None)
+                    .align(Align::Center)
+                    .justify(Justify::Center)
+                    .padding(Edges::all(16.0))
+                    .margin(Edges::all(0.0)),
+            )
             .fill(
                 col()
                     .class("auth-content")
@@ -282,30 +282,30 @@ pub fn auth_brand(theme: sapid::Theme, title: String, subtitle: String, warning:
     Box::new(
         col()
             .class("auth-brand")
-            .style(Style {
-                display: Some(Display::Flex),
-                flex_direction: Some(FlexDirection::Column),
-                align: Some(Align::Center),
-                gap: Some(8.0),
-                ..Style::new()
-            })
+            .style(
+                Style::new()
+                    .display(Display::Flex)
+                    .flex_direction(FlexDirection::Column)
+                    .align(Align::Center)
+                    .gap(8.0),
+            )
             .fill((
                 view()
                     .class("auth-brand-icon")
-                    .style(Style {
-                        display: Some(Display::Flex),
-                        align: Some(Align::Center),
-                        justify: Some(Justify::Center),
-                        width: Some(Length::Px(64.0)),
-                        height: Some(Length::Px(64.0)),
-                        radius: Some(32.0),
-                        background: Some(if warning {
-                            theme.danger_soft
-                        } else {
-                            theme.accent_soft
-                        }),
-                        ..Style::new()
-                    })
+                    .style(
+                        Style::new()
+                            .display(Display::Flex)
+                            .align(Align::Center)
+                            .justify(Justify::Center)
+                            .width(Length::Px(64.0))
+                            .height(Length::Px(64.0))
+                            .radius(32.0)
+                            .background(if warning {
+                                theme.danger_soft
+                            } else {
+                                theme.accent_soft
+                            }),
+                    )
                     .fill(
                         glory::ui::graphic()
                             .style(
@@ -420,34 +420,34 @@ pub fn details(values: Vec<(String, String)>) -> View {
                     .map(|(label, value)| {
                         row()
                             .class("admin-detail")
-                            .style(Style {
-                                display: Some(Display::Flex),
-                                flex_direction: Some(FlexDirection::Row),
-                                gap: Some(16.0),
-                                align: Some(Align::Start),
-                                ..Style::new()
-                            })
+                            .style(
+                                Style::new()
+                                    .display(Display::Flex)
+                                    .flex_direction(FlexDirection::Row)
+                                    .gap(16.0)
+                                    .align(Align::Start),
+                            )
                             .fill((
                                 text()
                                     .class("detail-label")
-                                    .style(Style {
-                                        width: Some(Length::Px(180.0)),
-                                        shrink: Some(0.0),
-                                        font_size: Some(14.0),
-                                        line_height: Some(20.0),
-                                        ..Style::new()
-                                    })
+                                    .style(
+                                        Style::new()
+                                            .width(Length::Px(180.0))
+                                            .shrink(0.0)
+                                            .font_size(14.0)
+                                            .line_height(20.0),
+                                    )
                                     .content(label),
                                 text()
                                     .class("detail-value")
-                                    .style(Style {
-                                        min_width: Some(Length::Px(0.0)),
-                                        grow: Some(1.0),
-                                        font_size: Some(14.0),
-                                        line_height: Some(20.0),
-                                        white_space: Some(WhiteSpace::PreWrap),
-                                        ..Style::new()
-                                    })
+                                    .style(
+                                        Style::new()
+                                            .min_width(Length::Px(0.0))
+                                            .grow(1.0)
+                                            .font_size(14.0)
+                                            .line_height(20.0)
+                                            .white_space(WhiteSpace::PreWrap),
+                                    )
                                     .content(value),
                             ))
                     })
@@ -846,16 +846,16 @@ where
                 sapid::field(format!("action-field-{instance:x}-{index}"))
                     .theme(theme.clone())
                     .class("admin-field")
-                    .style(Style {
-                        display: Some(Display::Flex),
-                        flex_direction: Some(FlexDirection::Column),
-                        width: Some(Length::Px(240.0)),
-                        max_width: Some(Limit::Percent(100.0)),
-                        grow: Some(1.0),
-                        min_width: Some(Length::Px(0.0)),
-                        gap: Some(6.0),
-                        ..Style::new()
-                    })
+                    .style(
+                        Style::new()
+                            .display(Display::Flex)
+                            .flex_direction(FlexDirection::Column)
+                            .width(Length::Px(240.0))
+                            .max_width(Limit::Percent(100.0))
+                            .grow(1.0)
+                            .min_width(Length::Px(0.0))
+                            .gap(6.0),
+                    )
                     .label(field.label)
                     .description(field.hint)
                     .error(value.map(move |current| validation.error(current)))
@@ -912,14 +912,14 @@ where
         .collect();
     let field_grid = row()
         .class("admin-form-fields")
-        .style(Style {
-            display: Some(Display::Flex),
-            flex_direction: Some(FlexDirection::Row),
-            flex_wrap: Some(glory::style::FlexWrap::Wrap),
-            gap: Some(16.0),
-            min_width: Some(Length::Px(0.0)),
-            ..Style::new()
-        })
+        .style(
+            Style::new()
+                .display(Display::Flex)
+                .flex_direction(FlexDirection::Row)
+                .flex_wrap(glory::style::FlexWrap::Wrap)
+                .gap(16.0)
+                .min_width(Length::Px(0.0)),
+        )
         .fill(children);
     let mut children: Vec<View> = vec![Box::new(field_grid)];
     if !wildcard_values.is_empty() {
@@ -1101,14 +1101,14 @@ where
     children.push(Box::new(
         row()
             .class("admin-form-actions")
-            .style(Style {
-                display: Some(Display::Flex),
-                flex_direction: Some(FlexDirection::Row),
-                gap: Some(8.0),
-                align: Some(Align::Center),
-                justify: Some(Justify::End),
-                ..Style::new()
-            })
+            .style(
+                Style::new()
+                    .display(Display::Flex)
+                    .flex_direction(FlexDirection::Row)
+                    .gap(8.0)
+                    .align(Align::Center)
+                    .justify(Justify::End),
+            )
             .fill(actions),
     ));
     children.push(Box::new(text().class("action-message").content(message)));

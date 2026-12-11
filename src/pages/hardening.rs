@@ -48,14 +48,14 @@ pub fn page(scope: &Scope, theme: sapid::Theme) -> impl Widget + use<> {
         .fill((
             row()
                 .class("page-header")
-                .style(Style {
-                    display: Some(Display::Flex),
-                    flex_direction: Some(FlexDirection::Row),
-                    justify: Some(Justify::Between),
-                    align: Some(Align::Start),
-                    gap: Some(16.0),
-                    ..Style::new()
-                })
+                .style(
+                    Style::new()
+                        .display(Display::Flex)
+                        .flex_direction(FlexDirection::Row)
+                        .justify(Justify::Between)
+                        .align(Align::Start)
+                        .gap(16.0),
+                )
                 .fill((
                     col()
                         .class("page-heading")
@@ -98,15 +98,15 @@ pub fn page(scope: &Scope, theme: sapid::Theme) -> impl Widget + use<> {
                         .style(Style::new().padding(Edges::all(16.0)))
                         .fill(
                             row()
-                                .style(Style {
-                                    display: Some(Display::Flex),
-                                    flex_direction: Some(FlexDirection::Row),
-                                    justify: Some(Justify::Between),
-                                    align: Some(Align::Center),
-                                    gap: Some(16.0),
-                                    flex_wrap: Some(glory::style::FlexWrap::Wrap),
-                                    ..Style::new()
-                                })
+                                .style(
+                                    Style::new()
+                                        .display(Display::Flex)
+                                        .flex_direction(FlexDirection::Row)
+                                        .justify(Justify::Between)
+                                        .align(Align::Center)
+                                        .gap(16.0)
+                                        .flex_wrap(glory::style::FlexWrap::Wrap),
+                                )
                                 .fill((
                                     col()
                                         .style(
@@ -152,14 +152,14 @@ pub fn page(scope: &Scope, theme: sapid::Theme) -> impl Widget + use<> {
             }),
             view()
                 .class("hardening-services-grid")
-                .style(Style {
-                    display: Some(Display::Grid),
-                    grid_columns: Some(glory::style::GridTracks::Tracks(
-                        vec![glory::style::GridTrack::Fr(1.0); 2],
-                    )),
-                    gap: Some(16.0),
-                    ..Style::new()
-                })
+                .style(
+                    Style::new()
+                        .display(Display::Grid)
+                        .grid_columns(glory::style::GridTracks::Tracks(
+                            vec![glory::style::GridTrack::Fr(1.0); 2],
+                        ))
+                        .gap(16.0),
+                )
                 .fill((
                     service_card(
                         theme.clone(),
@@ -269,14 +269,14 @@ fn service_card(
                 .class("hardening-service-card")
                 .header(
                     row()
-                        .style(Style {
-                            display: Some(Display::Flex),
-                            flex_direction: Some(FlexDirection::Row),
-                            justify: Some(Justify::Between),
-                            gap: Some(12.0),
-                            align: Some(Align::Start),
-                            ..Style::new()
-                        })
+                        .style(
+                            Style::new()
+                                .display(Display::Flex)
+                                .flex_direction(FlexDirection::Row)
+                                .justify(Justify::Between)
+                                .gap(12.0)
+                                .align(Align::Start),
+                        )
                         .fill((
                             col()
                                 .style(
@@ -350,12 +350,12 @@ fn checklist(theme: sapid::Theme, slug: &str, state: HardeningStatus) -> View {
     let mut parts: Vec<View> = vec![
         Box::new(
             row()
-                .style(Style {
-                    display: Some(Display::Flex),
-                    flex_direction: Some(FlexDirection::Row),
-                    justify: Some(Justify::Between),
-                    ..Style::new()
-                })
+                .style(
+                    Style::new()
+                        .display(Display::Flex)
+                        .flex_direction(FlexDirection::Row)
+                        .justify(Justify::Between),
+                )
                 .fill((
                     sapid::text()
                         .theme(theme.clone())
@@ -371,14 +371,14 @@ fn checklist(theme: sapid::Theme, slug: &str, state: HardeningStatus) -> View {
         Box::new(
             view()
                 .class("hardening-checklist-grid")
-                .style(Style {
-                    display: Some(Display::Grid),
-                    grid_columns: Some(glory::style::GridTracks::Tracks(
-                        vec![glory::style::GridTrack::Fr(1.0); 2],
-                    )),
-                    gap: Some(6.0),
-                    ..Style::new()
-                })
+                .style(
+                    Style::new()
+                        .display(Display::Grid)
+                        .grid_columns(glory::style::GridTracks::Tracks(
+                            vec![glory::style::GridTrack::Fr(1.0); 2],
+                        ))
+                        .gap(6.0),
+                )
                 .fill(
                     checks
                         .into_iter()

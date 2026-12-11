@@ -25,14 +25,14 @@ pub fn page(scope: &Scope, theme: sapid::Theme) -> impl Widget + use<> {
         .fill((
             row()
                 .class("page-header")
-                .style(Style {
-                    display: Some(Display::Flex),
-                    flex_direction: Some(FlexDirection::Row),
-                    justify: Some(Justify::Between),
-                    align: Some(Align::Start),
-                    gap: Some(16.0),
-                    ..Style::new()
-                })
+                .style(
+                    Style::new()
+                        .display(Display::Flex)
+                        .flex_direction(FlexDirection::Row)
+                        .justify(Justify::Between)
+                        .align(Align::Start)
+                        .gap(16.0),
+                )
                 .fill((
                     col()
                         .class("page-heading")
@@ -133,13 +133,13 @@ pub fn page(scope: &Scope, theme: sapid::Theme) -> impl Widget + use<> {
                                 )
                                 .fill((
                                     row()
-                                        .style(Style {
-                                            display: Some(Display::Flex),
-                                            flex_direction: Some(FlexDirection::Row),
-                                            gap: Some(16.0),
-                                            align: Some(Align::Center),
-                                            ..Style::new()
-                                        })
+                                        .style(
+                                            Style::new()
+                                                .display(Display::Flex)
+                                                .flex_direction(FlexDirection::Row)
+                                                .gap(16.0)
+                                                .align(Align::Center),
+                                        )
                                         .fill((
                                             status_badge(
                                                 probe_theme.clone(),
@@ -212,15 +212,15 @@ pub(crate) fn info_grid(
     Box::new(
         view()
             .class(class.to_string())
-            .style(Style {
-                display: Some(Display::Grid),
-                grid_columns: Some(glory::style::GridTracks::Tracks(
-                    vec![glory::style::GridTrack::Fr(1.0); columns],
-                )),
-                gap: Some(16.0),
-                min_width: Some(Length::Px(0.0)),
-                ..Style::new()
-            })
+            .style(
+                Style::new()
+                    .display(Display::Grid)
+                    .grid_columns(glory::style::GridTracks::Tracks(
+                        vec![glory::style::GridTrack::Fr(1.0); columns],
+                    ))
+                    .gap(16.0)
+                    .min_width(Length::Px(0.0)),
+            )
             .fill(
                 values
                     .into_iter()
@@ -256,15 +256,15 @@ pub(crate) fn status_badge(theme: sapid::Theme, label: String, ok: bool) -> View
     Box::new(
         sapid::badge()
             .theme(theme.clone())
-            .style(Style {
-                color: Some(if ok { theme.success } else { theme.danger }),
-                background: Some(if ok {
-                    theme.success_soft
-                } else {
-                    theme.danger_soft
-                }),
-                ..Style::new()
-            })
+            .style(
+                Style::new()
+                    .color(if ok { theme.success } else { theme.danger })
+                    .background(if ok {
+                        theme.success_soft
+                    } else {
+                        theme.danger_soft
+                    }),
+            )
             .content(label),
     )
 }
@@ -300,13 +300,13 @@ fn chips(theme: sapid::Theme, label: String, items: Vec<String>, tone: Option<bo
                     .weight(600.0)
                     .content(label),
                 row()
-                    .style(Style {
-                        display: Some(Display::Flex),
-                        flex_direction: Some(FlexDirection::Row),
-                        flex_wrap: Some(glory::style::FlexWrap::Wrap),
-                        gap: Some(6.0),
-                        ..Style::new()
-                    })
+                    .style(
+                        Style::new()
+                            .display(Display::Flex)
+                            .flex_direction(FlexDirection::Row)
+                            .flex_wrap(glory::style::FlexWrap::Wrap)
+                            .gap(6.0),
+                    )
                     .fill(chips),
             )),
     )
@@ -414,13 +414,13 @@ pub(crate) fn describe_card(theme: sapid::Theme, describe: &ServerDescribeDocume
                             .into_iter()
                             .map(|(wire, key)| {
                                 row()
-                                    .style(Style {
-                                        display: Some(Display::Flex),
-                                        flex_direction: Some(FlexDirection::Row),
-                                        gap: Some(8.0),
-                                        align: Some(Align::Start),
-                                        ..Style::new()
-                                    })
+                                    .style(
+                                        Style::new()
+                                            .display(Display::Flex)
+                                            .flex_direction(FlexDirection::Row)
+                                            .gap(8.0)
+                                            .align(Align::Start),
+                                    )
                                     .fill((
                                         status_badge(
                                             theme.clone(),
@@ -474,14 +474,14 @@ pub(crate) fn describe_card(theme: sapid::Theme, describe: &ServerDescribeDocume
     body.push(Box::new(
         view()
             .class("service-limits-grid")
-            .style(Style {
-                display: Some(Display::Grid),
-                grid_columns: Some(glory::style::GridTracks::Tracks(
-                    vec![glory::style::GridTrack::Fr(1.0); 2],
-                )),
-                gap: Some(16.0),
-                ..Style::new()
-            })
+            .style(
+                Style::new()
+                    .display(Display::Grid)
+                    .grid_columns(glory::style::GridTracks::Tracks(
+                        vec![glory::style::GridTrack::Fr(1.0); 2],
+                    ))
+                    .gap(16.0),
+            )
             .fill((
                 code_panel(theme.clone(), t("server_status.limits_label"), limits),
                 rate_panel(theme.clone(), describe.rate_limit_policy.as_ref()),
@@ -579,15 +579,15 @@ fn code_panel(theme: sapid::Theme, title: String, value: String) -> View {
                     .weight(600.0)
                     .content(title),
                 text()
-                    .style(Style {
-                        font_size: Some(11.0),
-                        line_height: Some(16.0),
-                        white_space: Some(WhiteSpace::PreWrap),
-                        background: Some(theme.canvas),
-                        padding: Some(Edges::all(8.0)),
-                        radius: Some(4.0),
-                        ..Style::new()
-                    })
+                    .style(
+                        Style::new()
+                            .font_size(11.0)
+                            .line_height(16.0)
+                            .white_space(WhiteSpace::PreWrap)
+                            .background(theme.canvas)
+                            .padding(Edges::all(8.0))
+                            .radius(4.0),
+                    )
                     .content(value),
             )),
     )
