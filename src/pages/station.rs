@@ -617,7 +617,7 @@ mod tests {
         fn capabilities(&self) -> Capabilities {
             self.memory.capabilities()
         }
-        fn apply(&mut self, values: &[Mutation]) -> Result<Receipt, glory::render::Error> {
+        fn apply(&mut self, values: &[Mutation]) -> Result<Receipt, glory::render::ApplyError> {
             self.memory.apply(values)
         }
         fn request(

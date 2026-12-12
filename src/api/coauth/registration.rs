@@ -3,7 +3,7 @@
 use serde::Serialize;
 
 use super::pagination::{get_jsonapi_cursor_page, map_single_resource};
-use crate::api::client::{NoBody, api_client};
+use crate::api::client::api_client;
 use crate::types::CursorPage;
 use crate::utils::net::error::HttpError;
 
@@ -48,7 +48,7 @@ pub async fn create_registration_token(
         usage_limit: uses_allowed.map(|value| value.min(u32::MAX as u64) as u32),
     };
     let resp: coauth_admin_types::SingleOutcome<coauth_admin_types::UserRegistrationToken> =
-        api_client(USER_REGISTRATION_TOKENS_PATH, "POST", Some(&body)).await?;
+        crate::api::client::api_created(USER_REGISTRATION_TOKENS_PATH, Some(&body)).await?;
     Ok(map_single_resource(resp, map_registration_token))
 }
 
@@ -57,8 +57,11 @@ pub async fn revoke_registration_token(id: &str) -> Result<(), HttpError> {
         "/_coauth/admin/user-registration-tokens/{}/revoke",
         urlencoding::encode(id)
     );
-    let _: NoBody = api_client(&url, "POST", None::<()>).await?;
-    Ok(())
+    api_client::<coauth_admin_types::SingleOutcome<coauth_admin_types::UserRegistrationToken>, _>(
+        &url, "POST", None::<()>,
+    )
+    .await
+    .map(|_| ())
 }
 
 fn map_registration_token(

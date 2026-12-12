@@ -52,7 +52,11 @@ pub async fn finish_oauth2_session(id: &str) -> Result<(), HttpError> {
         "/_coauth/admin/oauth-sessions/{}/finish",
         urlencoding::encode(id)
     );
-    api_client(&url, "POST", NO_BODY).await
+    api_client::<coauth_admin_types::SingleOutcome<coauth_admin_types::OAuthSession>, _>(
+        &url, "POST", NO_BODY,
+    )
+    .await
+    .map(|_| ())
 }
 
 pub async fn list_personal_sessions(
@@ -73,7 +77,7 @@ pub async fn create_personal_session(
 ) -> Result<CoauthPersonalSessionOneShot, HttpError> {
     let body = serde_json::json!({ "name": name });
     let resp: coauth_admin_types::SingleOutcome<coauth_admin_types::PersonalSession> =
-        api_client(PERSONAL_SESSIONS_PATH, "POST", Some(&body)).await?;
+        crate::api::client::api_created(PERSONAL_SESSIONS_PATH, Some(&body)).await?;
     Ok(map_single_resource(resp, map_personal_session_oneshot))
 }
 
@@ -82,7 +86,11 @@ pub async fn revoke_personal_session(id: &str) -> Result<(), HttpError> {
         "/_coauth/admin/personal-sessions/{}/revoke",
         urlencoding::encode(id)
     );
-    api_client(&url, "POST", NO_BODY).await
+    api_client::<coauth_admin_types::SingleOutcome<coauth_admin_types::PersonalSession>, _>(
+        &url, "POST", NO_BODY,
+    )
+    .await
+    .map(|_| ())
 }
 
 pub async fn regenerate_personal_session(
@@ -93,7 +101,7 @@ pub async fn regenerate_personal_session(
         urlencoding::encode(id)
     );
     let resp: coauth_admin_types::SingleOutcome<coauth_admin_types::PersonalSession> =
-        api_client(&url, "POST", NO_BODY).await?;
+        crate::api::client::api_created(&url, NO_BODY).await?;
     Ok(map_single_resource(resp, map_personal_session_oneshot))
 }
 

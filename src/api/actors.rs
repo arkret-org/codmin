@@ -6,7 +6,7 @@
 
 use coland_contracts::admin::{AdminActor, AdminActorList};
 
-use crate::api::client::{NO_BODY, NoBody, api_client, build_url};
+use crate::api::client::{NO_BODY, api_client, build_url};
 use crate::utils::net::error::HttpError;
 
 pub async fn list_actors(
@@ -40,6 +40,8 @@ pub async fn deactivate_account(did: &str) -> Result<(), HttpError> {
         urlencoding::encode(did)
     );
     let body = serde_json::json!({});
-    let _: NoBody = api_client(&url, "POST", Some(&body)).await?;
-    Ok(())
+    super::client::api_confirm(&url, "POST", Some(&body), |value| {
+        value["account_id"].is_string() && value["protocol_state"] == "deactivated"
+    })
+    .await
 }

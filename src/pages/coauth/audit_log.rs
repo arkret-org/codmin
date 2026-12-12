@@ -15,19 +15,9 @@ const HEADERS: &[&str] = &[
     "coauth.audit_log.signature_status",
 ];
 pub fn page(scope: &Scope, theme: sapid::Theme) -> impl Widget + use<> {
-    let filter = scope.cage((String::new(), String::new()));
+    let filter = scope.cage(coauth::AuditFeedFilter::default());
     let actor = scope.cage(String::new());
     let target = scope.cage(String::new());
-    let data = ui::resource(scope, move || {
-        let (actor, target) = filter.get();
-        coauth::list_audit_feed(
-            25,
-            coauth::AuditFeedFilter {
-                actor_user_id: (!actor.trim().is_empty()).then(|| actor.trim().into()),
-                target_type: (!target.trim().is_empty()).then(|| target.trim().into()),
-            },
-        )
-    });
     let filters = Box::new(
         view().class("filter-panel").fill((
             view().class("filter-grid").fill((
@@ -57,7 +47,12 @@ pub fn page(scope: &Scope, theme: sapid::Theme) -> impl Widget + use<> {
                     .theme(theme.clone())
                     .label(t("coauth.audit_log.filter_apply"))
                     .on_press(move || {
-                        filter.revise(|old| *old = (actor.get_untracked(), target.get_untracked()))
+                        filter.revise(|old| {
+                            *old = coauth::AuditFeedFilter {
+                                actor_user_id: Some(actor.get_untracked()),
+                                target_type: Some(target.get_untracked()),
+                            }
+                        })
                     }),
                 sapid::button()
                     .theme(theme.clone())
@@ -66,43 +61,57 @@ pub fn page(scope: &Scope, theme: sapid::Theme) -> impl Widget + use<> {
                     .on_press(move || {
                         actor.revise(String::clear);
                         target.revise(String::clear);
-                        filter.revise(|old| *old = (String::new(), String::new()));
+                        filter.revise(|old| *old = coauth::AuditFeedFilter::default());
                     }),
             )),
         )),
     );
+    // A new filter owns a fresh cursor history and request scope. The old
+    // scope is unmounted before the new one can receive a response.
     let table_theme = theme.clone();
-    let body = common::resource_body(theme.clone(), data.clone(), move |_, rows| {
-        common::table(
+    let body = ui::reactive(filter, move |scope, applied| {
+        let (table, _) = common::cursor(
+            scope,
             table_theme.clone(),
             HEADERS,
-            rows.into_iter()
-                .map(|row| {
-                    vec![
-                        common::mono(row.id),
-                        common::cell(row.operation),
-                        common::mono(common::optional(row.admin_user_id)),
-                        common::cell(row.resource_kind),
-                        common::mono(row.resource_id),
-                        Box::new(
-                            text().class("audit-details").content(
-                                row.details
-                                    .map(|value| serde_json::to_string(&value).unwrap_or_default())
-                                    .unwrap_or_else(|| "—".into()),
-                            ),
-                        ),
-                        common::muted(row.created_at.to_rfc3339()),
-                        common::cell(format!("{:?}", row.signature_status)),
-                    ]
-                })
-                .collect(),
             "coauth.audit_log.no_entries",
-        )
+            move |cursor| {
+                let applied = applied.clone();
+                async move { coauth::list_audit_feed(cursor.as_deref(), applied).await }
+            },
+            |_, row, _, _| {
+                vec![
+                    common::mono(row.id),
+                    common::cell(row.operation),
+                    common::mono(common::optional(row.admin_user_id)),
+                    common::cell(row.resource_kind),
+                    common::mono(row.resource_id),
+                    Box::new(
+                        text().class("audit-details").content(
+                            row.details
+                                .map(|value| serde_json::to_string(&value).unwrap_or_default())
+                                .unwrap_or_else(|| "—".into()),
+                        ),
+                    ),
+                    common::muted(row.created_at.to_rfc3339()),
+                    common::cell(format!("{:?}", row.signature_status)),
+                ]
+            },
+        );
+        table
     });
+    let refresh = Box::new(
+        sapid::button()
+            .theme(theme)
+            .size(sapid::Size::Small)
+            .variant(sapid::ButtonVariant::Secondary)
+            .label(t("common.refresh"))
+            .on_press(move || filter.revise(|_| {})),
+    );
     common::page(
         "coauth.audit_log.title",
         "coauth.audit_log.subtitle",
-        vec![common::refresh(theme, data)],
+        vec![refresh],
         vec![filters, body],
     )
 }

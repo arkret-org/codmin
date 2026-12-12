@@ -181,7 +181,7 @@ test('mobile account detail keeps dangerous editors inside the viewport and can 
   expect(box!.x+box!.width).toBeLessThanOrEqual(391);
   await assertViewport(page);
   await page.screenshot({path:test.info().outputPath('account-binding-expanded-mobile.png'),fullPage:true});
-  await trigger.click();
+  await page.getByRole('dialog', { name: 'Remove' }).getByRole('button', { name: 'Close', exact: true }).click();
   await expect(trigger).toHaveAttribute('aria-expanded','false');
   await expect(form).not.toBeVisible();
   await assertViewport(page);

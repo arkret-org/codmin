@@ -208,14 +208,14 @@ pub fn page(scope: &Scope, theme: sapid::Theme, account_id: String) -> impl Widg
                     detail_theme.clone(),
                     t("common.revoke"),
                     vec![],
-                    Some(
-                        Danger::new(common::suffix(&id))
-                            .context(&id, "impact.claim", "recovery.none")
-                            .without_reason(),
-                    ),
-                    move |_| {
+                    Some(Danger::new(common::suffix(&id)).context(
+                        &id,
+                        "impact.claim",
+                        "recovery.none",
+                    )),
+                    move |values| {
                         let id = id.clone();
-                        async move { coauth::revoke_account_claim(&id).await }
+                        async move { coauth::revoke_account_claim(&id, &values[0]).await }
                     },
                     move || changed.reload(),
                 );

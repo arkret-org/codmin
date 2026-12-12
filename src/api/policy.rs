@@ -5,7 +5,7 @@ use coland_contracts::admin::policy::{
 };
 use serde_json::{Value, json};
 
-use crate::api::client::{NO_BODY, NoBody, api_client, build_url};
+use crate::api::client::{NO_BODY, api_client, build_url};
 use crate::types::policy::{
     AdminPolicy, AdminPolicyListOutcome, CreatePolicyRequest, PolicyGuardrailSummary,
     PolicyObligation, PolicyRuleSet, PolicySafetySummary,
@@ -78,8 +78,7 @@ pub async fn update_policy(id: &str, req: &CreatePolicyRequest) -> Result<AdminP
 
 pub async fn delete_policy(id: &str) -> Result<(), HttpError> {
     let url = format!("/_coland/self/policies/{}", urlencoding::encode(id));
-    let _: NoBody = api_client(&url, "DELETE", NO_BODY).await?;
-    Ok(())
+    super::client::api_confirm(&url, "DELETE", NO_BODY, |value| value["ok"] == true).await
 }
 
 fn upsert_body(

@@ -14,20 +14,69 @@ pub const HEADER_REQUEST_ID: &str = "X-Arkret-Request-Id";
 pub const HEADER_IDEMPOTENCY_KEY: &str = "Idempotency-Key";
 const REQUEST_TIMEOUT_MS: u32 = 30_000;
 
-/// Deserialization target for mutation endpoints whose response body is
-/// irrelevant (only success/failure matters). Tolerates `{}`, `null`, or any
-/// JSON shape without allocating a `serde_json::Value` tree, and works with the
-/// 204 fast-path in [`raw_fetch`] (which feeds `"{}"` / `"null"`).
-#[derive(Debug, Default)]
-pub struct NoBody;
+// Match the operation's success status before touching the payload. Even a
+// type with all-default fields needs a real JSON document.
+struct Success<T> {
+    status: u16,
+    decode: fn(&str) -> Result<T, String>,
+    accepts: fn(&T) -> bool,
+}
 
-impl<'de> serde::Deserialize<'de> for NoBody {
-    fn deserialize<D>(deserializer: D) -> Result<Self, D::Error>
-    where
-        D: serde::Deserializer<'de>,
-    {
-        serde::de::IgnoredAny::deserialize(deserializer)?;
-        Ok(NoBody)
+impl<T: DeserializeOwned> Success<T> {
+    fn json(status: u16) -> Self {
+        Self {
+            status,
+            accepts: |_| true,
+            decode: |text| {
+                if text.trim().is_empty() {
+                    return Err("expected a JSON body".into());
+                }
+                serde_json::from_str(text).map_err(|e| format!("invalid JSON response: {e}"))
+            },
+        }
+    }
+}
+
+const NO_CONTENT: Success<()> = Success {
+    status: 204,
+    accepts: |_| true,
+    decode: |text| {
+        if text.is_empty() {
+            Ok(())
+        } else {
+            Err("expected no response body".into())
+        }
+    },
+};
+
+impl<T> Success<T> {
+    fn parse(
+        &self,
+        status: u16,
+        text: &str,
+        request_id: Option<String>,
+        retry_after_ms: Option<u64>,
+    ) -> Result<T, HttpError> {
+        let result = if status == self.status {
+            (self.decode)(text)
+        } else {
+            Err(format!("expected HTTP {}, received {status}", self.status))
+        };
+        result
+            .and_then(|body| {
+                if (self.accepts)(&body) {
+                    Ok(body)
+                } else {
+                    Err("missing operation confirmation".to_owned())
+                }
+            })
+            .map_err(|reason| HttpError {
+                message: format!("unexpected admin response: {reason}"),
+                status,
+                body: None,
+                request_id,
+                retry_after_ms,
+            })
     }
 }
 
@@ -51,7 +100,6 @@ const SENSITIVE_QUERY_KEYS: &[&str] = &[
     "session",
     "session_token",
     "signature",
-    "signature",
     "token",
 ];
 
@@ -74,17 +122,13 @@ pub fn json_body<T: serde::Serialize + ?Sized>(value: &T) -> Result<String, Http
         .map_err(|err| HttpError::message(format!("failed to serialize request body: {err}")))
 }
 
-pub async fn raw_fetch<T, F>(
+async fn raw_fetch<T>(
     url: &str,
     method: &str,
     body: Option<String>,
-    format_error: F,
+    success: &Success<T>,
     idempotency_key: Option<&str>,
-) -> Result<T, HttpError>
-where
-    T: DeserializeOwned,
-    F: Fn(u16, &str, Option<u64>) -> (String, Option<AdminProblemView>),
-{
+) -> Result<T, HttpError> {
     let start_time = js_sys::Date::now();
 
     reject_query_credentials(url)?;
@@ -126,15 +170,7 @@ where
     .credentials(RequestCredentials::Include)
     .abort_signal(Some(&abort_signal));
 
-    if is_mutation_method(&normalized_method) {
-        let generated_key;
-        let key = match idempotency_key {
-            Some(key) => key,
-            None => {
-                generated_key = generate_idempotency_key();
-                &generated_key
-            }
-        };
+    if let Some(key) = idempotency_key {
         builder = builder.header(HEADER_IDEMPOTENCY_KEY, key);
     }
 
@@ -182,18 +218,6 @@ where
     let duration_ms = js_sys::Date::now() - start_time;
     perf::record_api_call(duration_ms);
 
-    if status == 204 {
-        drop(timeout);
-        let empty = serde_json::from_str::<T>("{}").or_else(|_| serde_json::from_str::<T>("null"));
-        return empty.map_err(|e| HttpError {
-            message: e.to_string(),
-            status,
-            body: None,
-            request_id: response_rid.clone(),
-            retry_after_ms,
-        });
-    }
-
     let text = response.text().await.map_err(|e| HttpError {
         message: fetch_error_message(&e.to_string(), timed_out.get()),
         status,
@@ -203,8 +227,8 @@ where
     })?;
     drop(timeout);
 
-    if status >= 400 {
-        let (message, error_body) = format_error(status, &text, retry_after_ms);
+    if !(200..300).contains(&status) {
+        let (message, error_body) = format_admin_error(status, &text, retry_after_ms);
         let err = HttpError {
             message,
             status,
@@ -218,13 +242,7 @@ where
         return Err(err);
     }
 
-    serde_json::from_str(&text).map_err(|e| HttpError {
-        message: format!("JSON parse error: {e}"),
-        status,
-        body: None,
-        request_id: response_rid,
-        retry_after_ms,
-    })
+    success.parse(status, &text, response_rid, retry_after_ms)
 }
 
 pub fn format_admin_error(
@@ -255,71 +273,73 @@ pub fn format_admin_error(
     (message, error_body)
 }
 
-async fn api_client_raw<T: DeserializeOwned>(
-    url: &str,
-    method: &str,
-    body: Option<String>,
-) -> Result<T, HttpError> {
-    api_client_raw_with_idempotency(url, method, body, None).await
-}
-
-async fn api_client_raw_with_idempotency<T: DeserializeOwned>(
-    url: &str,
-    method: &str,
-    body: Option<String>,
+async fn with_refresh<T>(
     idempotency_key: Option<String>,
+    send: impl AsyncFn(Option<&str>) -> Result<T, HttpError>,
+    refresh: impl AsyncFnOnce() -> bool,
 ) -> Result<T, HttpError> {
-    // Spend a refresh round-trip ahead of the request when the cached
-    // access token is within ~60s of expiry, so the happy path stays a
-    // single call instead of failing with 401 and replaying.
-    crate::api::auth::refresh_if_expiring_soon().await;
-
-    let idempotency_key = idempotency_key.or_else(|| {
-        if is_mutation_method(method) {
-            Some(generate_idempotency_key())
-        } else {
-            None
-        }
-    });
-
-    let result = raw_fetch::<T, _>(
-        url,
-        method,
-        body.clone(),
-        format_admin_error,
-        idempotency_key.as_deref(),
-    )
-    .await;
-
-    if let Err(ref err) = result
-        && err.status == 401
-        && crate::api::auth::handle_unauthorized().await
+    let result = send(idempotency_key.as_deref()).await;
+    if let Err(error) = &result
+        && error.status == 401
+        && refresh().await
     {
-        return raw_fetch::<T, _>(
-            url,
-            method,
-            body,
-            format_admin_error,
-            idempotency_key.as_deref(),
-        )
-        .await;
+        return send(idempotency_key.as_deref()).await;
     }
-
     result
 }
 
-/// Admin API call. `body` is serialized to JSON internally; pass
-/// [`NO_BODY`] for a bodyless GET / DELETE / POST.
+async fn request<T, B: Serialize>(
+    url: &str,
+    method: &str,
+    body: Option<B>,
+    success: Success<T>,
+) -> Result<T, HttpError> {
+    let body = body.as_ref().map(json_body).transpose()?;
+    crate::api::auth::refresh_if_expiring_soon().await;
+    let key = is_mutation_method(method).then(generate_idempotency_key);
+    with_refresh(
+        key,
+        async |key| raw_fetch(url, method, body.clone(), &success, key).await,
+        async || crate::api::auth::handle_unauthorized().await,
+    )
+    .await
+}
+
+/// Read a required HTTP 200 JSON result.
 pub async fn api_client<T: DeserializeOwned, B: Serialize>(
     url: &str,
     method: &str,
     body: Option<B>,
 ) -> Result<T, HttpError> {
-    let body = match body {
-        Some(value) => Some(json_body(&value)?),
-        None => None,
+    request(url, method, body, Success::json(200)).await
+}
+
+/// Read the resource returned by a creation endpoint.
+pub async fn api_created<T: DeserializeOwned, B: Serialize>(
+    url: &str,
+    body: Option<B>,
+) -> Result<T, HttpError> {
+    request(url, "POST", body, Success::json(201)).await
+}
+
+/// Check an operation-specific confirmation when the server has no shared
+/// response model for the admin handler.
+pub async fn api_confirm<B: Serialize>(
+    url: &str,
+    method: &str,
+    body: Option<B>,
+    accepts: fn(&serde_json::Value) -> bool,
+) -> Result<(), HttpError> {
+    let success = Success {
+        accepts,
+        ..Success::json(200)
     };
-    api_client_raw(url, method, body).await
+    request(url, method, body, success).await.map(|_| ())
+}
+
+/// The upstream provider and link deletion handlers return HTTP 204.
+pub async fn delete_no_content(url: &str) -> Result<(), HttpError> {
+    request(url, "DELETE", NO_BODY, NO_CONTENT).await
 }
 
 pub fn build_url(path: &str, parameters: &[(&str, &str)]) -> Result<String, HttpError> {
@@ -415,9 +435,61 @@ fn is_sensitive_query_key(key: &str) -> bool {
 
 #[cfg(test)]
 mod tests {
-    use super::{
-        build_url, format_admin_error, is_mutation_method,
-    };
+    use super::{build_url, format_admin_error, is_mutation_method};
+
+    #[test]
+    fn response_contract_rejects_missing_json_even_for_permissive_types() {
+        use super::{NO_CONTENT, Success};
+        #[derive(Debug, serde::Deserialize)]
+        struct Required {
+            #[serde(rename = "id")]
+            _id: String,
+        }
+        #[derive(Debug, serde::Deserialize)]
+        struct Optional {
+            #[serde(rename = "id")]
+            _id: Option<String>,
+        }
+        for error in [
+            Success::<Optional>::json(200)
+                .parse(204, "", Some("rid".into()), None)
+                .unwrap_err(),
+            Success::<Required>::json(200)
+                .parse(204, "", Some("rid".into()), None)
+                .unwrap_err(),
+        ] {
+            assert_eq!(error.request_id.as_deref(), Some("rid"));
+            assert_eq!(error.status, 204);
+            assert!(error.message.contains("expected HTTP 200"));
+        }
+        assert!(NO_CONTENT.parse(204, "", None, None).is_ok());
+        assert!(NO_CONTENT.parse(200, "{}", None, None).is_err());
+        assert!(NO_CONTENT.parse(204, "null", None, None).is_err());
+        let created = Success::<Optional>::json(201);
+        assert!(created.parse(201, "{}", None, None).is_ok());
+        assert!(created.parse(200, "{}", None, None).is_err());
+        assert!(created.parse(201, " ", None, None).is_err());
+    }
+
+    #[test]
+    fn refresh_replays_exactly_once_with_the_original_mutation_key() {
+        use futures_util::FutureExt;
+        let keys = std::cell::RefCell::new(Vec::new());
+        let result = super::with_refresh(
+            Some("original".into()),
+            async |key: Option<&str>| {
+                keys.borrow_mut().push(key.unwrap().to_owned());
+                let mut error = super::HttpError::message("denied");
+                error.status = 401;
+                Err::<(), _>(error)
+            },
+            async || true,
+        )
+        .now_or_never()
+        .unwrap();
+        assert_eq!(result.unwrap_err().status, 401);
+        assert_eq!(*keys.borrow(), ["original", "original"]);
+    }
 
     #[test]
     fn build_url_rejects_query_credentials() {

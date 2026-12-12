@@ -43,7 +43,10 @@ pub async fn get_handle_audit(id: &str) -> Result<ListResponse<AdminHandleAuditE
 
 pub async fn revoke_handle(id: &str) -> Result<(), HttpError> {
     let url = format!("/_coland/admin/handles/{}/revoke", urlencoding::encode(id));
-    api_client(&url, "POST", NO_BODY).await
+    let body = coland_contracts::admin::handles::AdminHandleRevokeBody::default();
+    api_client::<AdminHandleView, _>(&url, "POST", Some(body))
+        .await
+        .map(|_| ())
 }
 
 pub async fn reassign_handle(

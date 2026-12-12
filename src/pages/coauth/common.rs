@@ -185,12 +185,20 @@ where
     R: Fn(&Scope, T, Resource<CursorPage<T>>, ui::MutationController) -> Vec<View> + 'static,
 {
     let mutations = ui::MutationController::new(scope);
-    let cursors = scope.cage(vec![None::<String>]);
+    let cursors = scope.cage(vec![(None::<String>, 0usize)]);
     let data = ui::resource(scope, move || {
-        fetch(cursors.get().last().cloned().flatten())
+        fetch(cursors.get().last().and_then(|(cursor, _)| cursor.clone()))
     });
     let current = data.clone();
     let body = resource_body(theme.clone(), data.clone(), move |scope, page| {
+        let history = cursors.get_untracked();
+        let start = history.last().map_or(0, |(_, offset)| *offset);
+        let end = start + page.data.len();
+        let range = if start == end {
+            String::new()
+        } else {
+            format!(" · {}–{end}", start + 1)
+        };
         let rows = page
             .data
             .into_iter()
@@ -202,9 +210,9 @@ where
         let paging = Box::new(
             view().class("table-pagination").fill((
                 text().class("text-muted").content(format!(
-                    "{}{}{}",
+                    "{}{}{}{range}",
                     t("coauth_accounts.page_prefix"),
-                    cursors.get().len(),
+                    history.len(),
                     if next.is_some() {
                         t("coauth_accounts.page_more")
                     } else {
@@ -217,7 +225,7 @@ where
                         .size(sapid::Size::Small)
                         .variant(sapid::ButtonVariant::Secondary)
                         .label(t("common.previous"))
-                        .enabled(cursors.get().len() > 1)
+                        .enabled(history.len() > 1)
                         .on_press(move || {
                             if previous_data.data.get_untracked().is_none()
                                 || cursors.get_untracked().len() <= 1
@@ -241,7 +249,7 @@ where
                             }
                             if let Some(next) = next.clone() {
                                 next_data.data.revise(|value| *value = None);
-                                cursors.revise(|value| value.push(Some(next)));
+                                cursors.revise(|value| value.push((Some(next), end)));
                             }
                         }),
                 )),

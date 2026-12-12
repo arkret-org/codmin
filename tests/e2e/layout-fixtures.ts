@@ -37,7 +37,7 @@ function capability(realmId: string, principalId: string, revoked = false) {
   const grantId = realmId.replace('ak:realm:', 'ak:grant:');
   const actor = { kind: 'account', account_id: { principal_id: principalId, station_id: layoutIds.station } };
   const issuer = { kind: 'account', account_id: { principal_id: layoutIds.actor, station_id: layoutIds.station } };
-  const root = { kind: 'realm_root', realm_id: realmId, authority_event_ref: eventRef, authority_generation: 0 };
+  const root = { kind: 'realm_root', realm_id: realmId, authority_event_ref: eventRef, authority_generation: '0' };
   return {
     selector: { kind: 'capability_grant', grant_id: grantId },
     source_stream_ref: { kind: 'realm', realm_id: realmId },
@@ -60,17 +60,17 @@ const accountIdentity = { principal_id: layoutIds.actor, station_id: layoutIds.s
 const backupRows = [0, 1].map(index => ({
   backup_id: 'ak:backup:01964137-2000-7000-8000-00000000000' + (index + 1),
   actor_id: { kind: 'account', account_id: accountIdentity },
-  backup_kind: 'secret_storage', backup_version: 'kb_1', series_id: backupSeries, series_seq: index,
+  backup_kind: 'secret_storage', backup_version: 'kb_1', series_id: backupSeries, series_sequence: index,
   created_at: index ? recent : created, ciphertext_digest: backupDigest,
   encryption: { recipient_method: index ? 'recovery_public_key' : 'secret_storage_key', ...(index ? { recipient_key_ref: 'recovery-hpke-1' } : {}) },
   ...(index ? { supersedes_id: 'ak:backup:01964137-2000-7000-8000-000000000001', supersedes_digest: backupDigest, expires_at: expires } : {}),
 }));
 const policyRows = [
-  { policy_id: 'ak:policy:01964137-3000-7000-8000-000000000002', account_id: accountIdentity, version: 2,
+  { policy_id: 'ak:policy:01964137-3000-7000-8000-000000000002', account_id: accountIdentity, policy_revision: 2,
     acceptance_basis_ref: layoutIds.realm.replace('ak:realm:', 'ak:realm_commit:'), trust_domain: 'ak:trust_domain:station.example',
     supersedes_id: 'ak:policy:01964137-3000-7000-8000-000000000001', issued_at: recent, accepted_at: recent, expires_at: expires,
     methods: [{ kind: 'did_root' }, { kind: 'trusted_recovery_service', services: [{ service_id: 'ak:did_core:web:recovery.example', audience: 'https://recovery.example', authorization_verification_method: 'did:web:recovery.example#recovery-authorization' }] }] },
-  { policy_id: 'ak:policy:01964137-3000-7000-8000-000000000001', account_id: accountIdentity, version: 1,
+  { policy_id: 'ak:policy:01964137-3000-7000-8000-000000000001', account_id: accountIdentity, policy_revision: 1,
     acceptance_basis_ref: layoutIds.secondRealm.replace('ak:realm:', 'ak:realm_commit:'), trust_domain: 'ak:trust_domain:station.example',
     issued_at: created, expires_at: recent, methods: [] },
 ];
@@ -127,7 +127,7 @@ const describe = {
   service_id: layoutIds.station,
   service_resolution: { did: 'did:web:station.example', method_history_head: 'fixture-method-head', version_id: 'fixture-v1' },
   trust_domain: 'ak:trust_domain:station.example', service_kind: 'station', protocol_version: '1.0',
-  supported_profiles: [], supported_operation_bundles: ['ak.operation_bundle.station.describe.v1'],
+  supported_profiles: [], supported_operation_bundles: ['ak.operation_bundle.station.http_core_current.v1'],
   transport_bindings: [{ kind: 'http_json', base_url: 'https://station.example/', extension_profile_required: null }],
   supported_features: [],
   authentication_metadata: {

@@ -3,7 +3,7 @@
 use serde::Serialize;
 
 use super::pagination::{get_jsonapi_cursor_page, map_single_resource};
-use crate::api::client::{NO_BODY, NoBody, api_client};
+use crate::api::client::{NO_BODY, api_client};
 use crate::types::CursorPage;
 use crate::utils::net::error::HttpError;
 
@@ -95,7 +95,7 @@ pub async fn create_upstream_provider(
         on_backchannel_logout: "do_nothing".to_owned(),
     };
     let resp: coauth_admin_types::SingleOutcome<coauth_admin_types::UpstreamOAuthProvider> =
-        api_client(UPSTREAM_OAUTH_PROVIDERS_PATH, "POST", Some(&body)).await?;
+        crate::api::client::api_created(UPSTREAM_OAUTH_PROVIDERS_PATH, Some(&body)).await?;
     Ok(map_single_resource(resp, map_upstream_provider))
 }
 
@@ -104,8 +104,7 @@ pub async fn delete_upstream_provider(id: &str) -> Result<(), HttpError> {
         "/_coauth/admin/upstream-oauth-providers/{}",
         urlencoding::encode(id)
     );
-    let _: NoBody = api_client(&url, "DELETE", NO_BODY).await?;
-    Ok(())
+    crate::api::client::delete_no_content(&url).await
 }
 
 pub async fn toggle_upstream_provider(id: &str, enable: bool) -> Result<(), HttpError> {
@@ -115,8 +114,11 @@ pub async fn toggle_upstream_provider(id: &str, enable: bool) -> Result<(), Http
         urlencoding::encode(id),
         action
     );
-    let _: NoBody = api_client(&url, "POST", NO_BODY).await?;
-    Ok(())
+    api_client::<coauth_admin_types::SingleOutcome<coauth_admin_types::UpstreamOAuthProvider>, _>(
+        &url, "POST", NO_BODY,
+    )
+    .await
+    .map(|_| ())
 }
 
 pub async fn list_upstream_links(
@@ -137,8 +139,7 @@ pub async fn delete_upstream_link(id: &str) -> Result<(), HttpError> {
         "/_coauth/admin/upstream-oauth-links/{}",
         urlencoding::encode(id)
     );
-    let _: NoBody = api_client(&url, "DELETE", NO_BODY).await?;
-    Ok(())
+    crate::api::client::delete_no_content(&url).await
 }
 
 fn map_upstream_provider(

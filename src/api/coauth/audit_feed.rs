@@ -3,6 +3,7 @@
 use coauth_admin_types::{AuditEntry, AuditFeedOutcome};
 
 use crate::api::client::{NO_BODY, api_client, build_url};
+use crate::types::CursorPage;
 use crate::utils::net::error::HttpError;
 
 const AUDIT_FEED_PATH: &str = "/_coauth/admin/audit-feed";
@@ -31,33 +32,48 @@ impl AuditFeedFilter {
     }
 }
 
-pub async fn list_audit_feed(
-    limit: u64,
-    filter: AuditFeedFilter,
-) -> Result<Vec<AuditEntry>, HttpError> {
-    let limit_str = limit.max(1).to_string();
-    let mut parameters: Vec<(&str, &str)> = vec![("limit", limit_str.as_str())];
-    let owned = filter.into_query();
-    for (k, v) in owned.iter() {
-        parameters.push((k, v.as_str()));
+fn audit_url(cursor: Option<&str>, filter: AuditFeedFilter) -> Result<String, HttpError> {
+    let query = filter.into_query();
+    let mut parameters = vec![("limit", "25")];
+    if let Some(cursor) = cursor {
+        parameters.push(("cursor", cursor));
     }
-    let url = build_url(AUDIT_FEED_PATH, &parameters)?;
+    parameters.extend(query.iter().map(|(key, value)| (*key, value.as_str())));
+    build_url(AUDIT_FEED_PATH, &parameters)
+}
+
+pub async fn list_audit_feed(
+    cursor: Option<&str>,
+    filter: AuditFeedFilter,
+) -> Result<CursorPage<AuditEntry>, HttpError> {
+    let url = audit_url(cursor, filter)?;
     let resp: AuditFeedOutcome = api_client(&url, "GET", NO_BODY).await?;
-    Ok(resp.data)
+    Ok(CursorPage {
+        data: resp.data,
+        next_cursor: resp.next_cursor,
+        total: None,
+    })
 }
 
 #[cfg(test)]
 mod tests {
-    use super::AuditFeedFilter;
+    use super::*;
 
     #[test]
-    fn target_type_uses_backend_query_contract_name() {
-        let query = AuditFeedFilter {
-            target_type: Some("account".to_owned()),
-            ..Default::default()
-        }
-        .into_query();
-
-        assert_eq!(query, vec![("resource_type", "account".to_owned())]);
+    fn audit_pages_keep_the_exact_filter_and_escape_the_opaque_cursor() {
+        let filter = AuditFeedFilter {
+            actor_user_id: Some(" actor ".into()),
+            target_type: Some("account".into()),
+        };
+        let first = audit_url(None, filter.clone()).unwrap();
+        let next = audit_url(Some("a+/="), filter).unwrap();
+        assert_eq!(
+            first,
+            "/_coauth/admin/audit-feed?limit=25&admin_user_id=actor&resource_type=account"
+        );
+        assert_eq!(
+            next,
+            "/_coauth/admin/audit-feed?limit=25&cursor=a%2B%2F%3D&admin_user_id=actor&resource_type=account"
+        );
     }
 }

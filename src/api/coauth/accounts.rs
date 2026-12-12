@@ -9,7 +9,7 @@ use coauth_admin_types::{
 use serde::{Deserialize, Serialize};
 
 use super::pagination::get_jsonapi_cursor_page_with_query;
-use crate::api::client::{NO_BODY, NoBody, api_client};
+use crate::api::client::{NO_BODY, api_client};
 use crate::types::CursorPage;
 use crate::utils::net::error::HttpError;
 
@@ -195,18 +195,25 @@ pub async fn remove_account_did_binding(account_id: &str, did: &str) -> Result<(
         urlencoding::encode(account_id),
         urlencoding::encode(did),
     );
-    let _: NoBody = api_client(&url, "DELETE", NO_BODY).await?;
-    Ok(())
+    api_client::<AdminAccountDidBindingsOutcome, _>(&url, "DELETE", NO_BODY)
+        .await
+        .map(|_| ())
 }
 
 /// Revoke a single claim by its record ULID.
-pub async fn revoke_account_claim(claim_id: &str) -> Result<(), HttpError> {
+pub async fn revoke_account_claim(claim_id: &str, reason: &str) -> Result<(), HttpError> {
     let url = format!(
         "/_coauth/admin/claims/{}/revoke",
         urlencoding::encode(claim_id),
     );
-    let _: NoBody = api_client(&url, "POST", NO_BODY).await?;
-    Ok(())
+    if let Some(key) = crate::utils::destructive_reason::destructive_reason_error(reason, true) {
+        return Err(HttpError::message(key));
+    }
+    let body = serde_json::json!({"reason":reason.trim()});
+    crate::api::client::api_confirm(&url, "POST", Some(body), |value| {
+        value["id"].is_string() && value["status"] == "revoked"
+    })
+    .await
 }
 
 pub async fn submit_account_risk_action(
