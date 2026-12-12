@@ -13,7 +13,7 @@ the SDK pins down its 1.0 contract.
   and authority generation, the Realm commit stream head, genesis, and the
   continuous old/new double-signed handoff chain.
 - The admin UI no longer reads Seal, Notary or causal-register conflict
-  surfaces. Shared Realm finality is the authority-signed `RealmCommit` of the
+  surfaces. Shared Realm finality is the authority-signed `StreamCommit` of the
   Realm's single current governing Station; Realm, Circle and Sidecar streams
   advance independently with no global position.
 

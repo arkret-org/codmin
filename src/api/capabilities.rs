@@ -98,14 +98,14 @@ pub(crate) fn verify_page(
                 .value
                 .realm_id
                 .as_ref()
-                .is_some_and(|realm| realm != row.source_stream_ref.realm_id())
+                .is_some_and(|realm| Some(realm) != row.source_stream_ref.realm_id())
         {
             return Err("Station returned an inconsistent accepted grant identity".to_owned());
         }
         if filters
             .realm_id
             .as_ref()
-            .is_some_and(|realm| realm != row.source_stream_ref.realm_id())
+            .is_some_and(|realm| Some(realm) != row.source_stream_ref.realm_id())
         {
             return Err("Station returned a grant from another Realm".to_owned());
         }

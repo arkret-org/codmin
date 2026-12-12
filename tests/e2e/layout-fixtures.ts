@@ -41,7 +41,7 @@ function capability(realmId: string, principalId: string, revoked = false) {
   return {
     selector: { kind: 'capability_grant', grant_id: grantId },
     source_stream_ref: { kind: 'realm', realm_id: realmId },
-    revision: { commit_id: realmId.replace('ak:realm:', 'ak:realm_commit:'), stream_position: revoked ? 8 : 2 },
+    revision: { commit_id: realmId.replace('ak:realm:', 'ak:stream_commit:'), stream_position: revoked ? 8 : 2 },
     value: {
       id: grantId, schema: 'ak.schema.capability.v1', realm_id: realmId,
       issuer_id: issuer, subject: actor, actions: ['ak.message.create'], resources: [{ kind: 'realm', realm_id: realmId }],
@@ -67,11 +67,11 @@ const backupRows = [0, 1].map(index => ({
 }));
 const policyRows = [
   { policy_id: 'ak:policy:01964137-3000-7000-8000-000000000002', account_id: accountIdentity, policy_revision: 2,
-    acceptance_basis_ref: layoutIds.realm.replace('ak:realm:', 'ak:realm_commit:'), trust_domain: 'ak:trust_domain:station.example',
+    acceptance_basis_ref: layoutIds.realm.replace('ak:realm:', 'ak:stream_commit:'), trust_domain: 'ak:trust_domain:station.example',
     supersedes_id: 'ak:policy:01964137-3000-7000-8000-000000000001', issued_at: recent, accepted_at: recent, expires_at: expires,
     methods: [{ kind: 'did_root' }, { kind: 'trusted_recovery_service', services: [{ service_id: 'ak:did_core:web:recovery.example', audience: 'https://recovery.example', authorization_verification_method: 'did:web:recovery.example#recovery-authorization' }] }] },
   { policy_id: 'ak:policy:01964137-3000-7000-8000-000000000001', account_id: accountIdentity, policy_revision: 1,
-    acceptance_basis_ref: layoutIds.secondRealm.replace('ak:realm:', 'ak:realm_commit:'), trust_domain: 'ak:trust_domain:station.example',
+    acceptance_basis_ref: layoutIds.secondRealm.replace('ak:realm:', 'ak:stream_commit:'), trust_domain: 'ak:trust_domain:station.example',
     issued_at: created, expires_at: recent, methods: [] },
 ];
 const organizationId = 'ak:did_core:web:engineering.example';
@@ -81,7 +81,7 @@ function organizationControl(id: string, delegated = false) {
   return {
     control: { id: delegated ? 'org-control-2' : 'org-control-1', organization_id: id, organization_did: id.replace('ak:did_core:', 'did:'),
       principal_control_realm_id: principalControlRealm, control_stream_ref: principalControlRealm.replace('ak:realm:', 'ak:event:'),
-      pcr_commit_ref: principalControlRealm.replace('ak:realm:', 'ak:realm_commit:'),
+      pcr_commit_ref: principalControlRealm.replace('ak:realm:', 'ak:stream_commit:'),
       bootstrap_authorization: delegated ? 'delegated_governance' : 'did_controller_proof',
       ...(delegated ? { bootstrap_delegation_ref: 'organization-delegation-2', executed_by: layoutIds.actor } : {}),
       created_at: created, updated_at: recent },
@@ -318,7 +318,7 @@ export async function setupLayout(page: Page, { dark = false, language = 'en', d
       const kind = url.searchParams.get('backup_kind');
       return reply({ backups: backupRows.filter(row => (!series || row.series_id === series) && (!kind || row.backup_kind === kind)),
         active_series: { account_id: accountIdentity, control_realm_id: layoutIds.realm,
-          authority_commit_id: layoutIds.realm.replace('ak:realm:', 'ak:realm_commit:'),
+          authority_commit_id: layoutIds.realm.replace('ak:realm:', 'ak:stream_commit:'),
           secret_storage: { state: 'active', active_series_id: backupSeries, series_pointer_version: 2 } }, has_more: false });
     }
     if (path === '/_coland/root/identity/recovery-policies' && method === 'GET') {
@@ -338,13 +338,13 @@ export async function setupLayout(page: Page, { dark = false, language = 'en', d
     }
     if (/^\/_coland\/admin\/realms\/[^/]+\/media-service$/.test(path) && method === 'GET') {
       return reply({ realm_id: path.split('/')[4], service_id: 'ak:did_core:web:media.example', foci: [
-        { focus_id: 'engineering-apac', focus_kind: 'livekit', region: 'apac-east', token_endpoint: 'https://media.example/apac/token', connect_url: 'wss://media.example/apac', capabilities: ['audio', 'video', 'screen'], health_endpoint: 'https://media.example/apac/health', cascade_group: 'engineering' },
-        { focus_id: 'engineering-eu', focus_kind: 'arkret_native', region: 'eu-central', token_endpoint: 'https://media.example/eu/token', connect_url: 'wss://media.example/eu', capabilities: ['audio', 'video'], health_endpoint: 'https://media.example/eu/health', cascade_group: 'engineering' },
+        { focus_id: 'engineering-apac', focus_kind: 'livekit', region: 'apac-east', token_endpoint: 'https://media.example/apac/token', connect_url: 'wss://media.example/apac', capabilities: ['audio', 'video', 'screen'], health_url: 'https://media.example/apac/health', cascade_group: 'engineering' },
+        { focus_id: 'engineering-eu', focus_kind: 'arkret_native', region: 'eu-central', token_endpoint: 'https://media.example/eu/token', connect_url: 'wss://media.example/eu', capabilities: ['audio', 'video'], health_url: 'https://media.example/eu/health', cascade_group: 'engineering' },
       ] });
     }
     if (/^\/_coland\/admin\/realms\/[^/]+\/organizations$/.test(path) && method === 'GET') {
       return reply({ realm_id: path.split('/')[4], declared_organization_hint_ids: [partnerOrganizationId], relationships: [
-        { statement_id: 'organization-statement-1', organization_id: organizationId, relationship: 'owner', status: 'active', control_scopes: ['official_badge', 'directory_listing'], issued_at: created, expires_at: expires, realm_commit_ref: layoutIds.realm.replace('ak:realm:', 'ak:realm_commit:'), issuer_role: 'organization', lifecycle_phase: 'verified_active', updated_at: recent },
+        { statement_id: 'organization-statement-1', organization_id: organizationId, relationship: 'owner', status: 'active', control_scopes: ['official_badge', 'directory_listing'], issued_at: created, expires_at: expires, stream_commit_ref: layoutIds.realm.replace('ak:realm:', 'ak:stream_commit:'), issuer_role: 'organization', lifecycle_phase: 'verified_active', updated_at: recent },
         { statement_id: 'organization-statement-2', organization_id: partnerOrganizationId, relationship: 'sponsor', status: 'revoked', control_scopes: ['directory_listing'], issued_at: created, expires_at: recent, revokes_statement_id: 'organization-statement-original', issuer_role: 'account_authority', delegation_ref: 'organization-delegation-2', lifecycle_phase: 'revoked_or_expired', updated_at: recent },
       ] });
     }
