@@ -76,7 +76,6 @@ coauth-account-types = { workspace = true }
 coauth-admin-types = { workspace = true }
 glory = { workspace = true }
 sapid = { workspace = true }
-futures-util = { workspace = true, default-features = false, features = ["alloc", "async-await-macro"] }
 gloo-net = { workspace = true, features = ["http", "json"] }
 gloo-timers = { workspace = true, features = ["futures"] }
 js-sys = { workspace = true }
@@ -121,6 +120,7 @@ web-sys = { workspace = true, features = [
     "SubtleCrypto",
     "History",
     "PopStateEvent",
+    "PageTransitionEvent",
     "Event",
     "HtmlInputElement",
     "KeyboardEvent",
@@ -136,6 +136,7 @@ reqwest = { workspace = true, default-features = false, features = ["blocking", 
 serde_json = { workspace = true }
 
 [dev-dependencies]
+futures-util = { workspace = true }
 wasm-bindgen-test = "0.3"
 
 [lints]

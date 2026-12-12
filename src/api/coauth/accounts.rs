@@ -3,8 +3,8 @@
 
 use arkret_identifiers::DidCoreId;
 use coauth_admin_types::{
-    AdminAccountAttributes, AdminAccountClaimsOutcome, AdminAccountDidBinding,
-    AdminAccountDidBindingsOutcome, SingleOutcome, SingleResource,
+    AdminAccountAttributes, AdminAccountClaimsOutcome, AdminAccountDidBindingsOutcome,
+    AdminBridgeDescribe, IntegrationManifest, SingleOutcome, SingleResource,
 };
 use serde::{Deserialize, Serialize};
 
@@ -41,52 +41,6 @@ impl CoauthAccountSummary {
             "Active"
         }
     }
-}
-
-#[derive(Debug, Clone, PartialEq, Serialize)]
-#[non_exhaustive]
-pub struct CoauthManagedDidBinding {
-    pub did: String,
-    pub kind: DidBindingKind,
-    pub state: DidBindingState,
-    pub verification_status: DidBindingVerificationStatus,
-    pub primary: bool,
-    pub last_verified_at: Option<String>,
-}
-
-#[derive(Debug, Clone, PartialEq, Serialize)]
-#[non_exhaustive]
-pub struct CoauthAccountClaim {
-    pub id: String,
-    pub claim_kind: String,
-    pub value: Option<String>,
-    pub state: Option<String>,
-    pub source: Option<String>,
-}
-
-#[derive(Debug, Clone, Serialize)]
-#[non_exhaustive]
-pub struct CoauthRiskActionHook {
-    pub endpoint: String,
-    pub approval_mode: String,
-}
-
-pub use coauth_admin_types::{
-    AdminBridgeDescribe, DidBindingKind, DidBindingState, DidBindingVerificationStatus,
-    IntegrationManifest,
-};
-
-#[derive(Debug, Clone, Serialize)]
-#[non_exhaustive]
-pub struct CoauthAccountDetail {
-    pub account: CoauthAccountSummary,
-    pub managed_dids: Vec<CoauthManagedDidBinding>,
-    pub claims: Vec<CoauthAccountClaim>,
-    pub risk_action_current: AccountRiskActionCurrentOutcome,
-    pub risk_action_history: Vec<AccountRiskActionTransitionRecord>,
-    pub risk_action_hook: CoauthRiskActionHook,
-    pub admin_bridge: AdminBridgeDescribe,
-    pub integration_manifest: IntegrationManifest,
 }
 
 pub use coauth_admin_types::{
@@ -136,55 +90,74 @@ pub async fn list_accounts_cursor(
     .await
 }
 
-pub async fn get_account_detail(id: &str) -> Result<CoauthAccountDetail, HttpError> {
-    let bridge_url = BRIDGE_DESCRIBE_PATH;
-    let integration_manifest_url = COAUTH_INTEGRATION_DESCRIBE_PATH;
-    let summary_url = format!("/_coauth/admin/accounts/{}", urlencoding::encode(id));
-    let dids_url = format!("/_coauth/admin/accounts/{}/dids", urlencoding::encode(id));
-    let claims_url = format!("/_coauth/admin/accounts/{}/claims", urlencoding::encode(id));
-    let current_url = format!(
-        "/_coauth/admin/accounts/{}/risk-action/current",
-        urlencoding::encode(id)
-    );
-    let history_url = format!(
-        "/_coauth/admin/accounts/{}/risk-action/history",
-        urlencoding::encode(id)
-    );
-    let (summary, dids, claims, bridge, integration_manifest, current, history): (
-        SingleOutcome<AdminAccountAttributes>,
-        AdminAccountDidBindingsOutcome,
-        AdminAccountClaimsOutcome,
-        AdminBridgeDescribe,
-        IntegrationManifest,
-        SingleOutcome<AccountRiskActionCurrentOutcome>,
-        AccountRiskActionHistoryOutcome,
-    ) = futures_util::try_join!(
-        api_client(&summary_url, "GET", NO_BODY),
-        api_client(&dids_url, "GET", NO_BODY),
-        api_client(&claims_url, "GET", NO_BODY),
-        api_client(bridge_url, "GET", NO_BODY),
-        api_client(integration_manifest_url, "GET", NO_BODY),
-        api_client(&current_url, "GET", NO_BODY),
-        api_client(&history_url, "GET", NO_BODY),
-    )?;
-    let account = map_admin_account_summary_resource(summary.data);
-    Ok(CoauthAccountDetail {
-        claims: claims
+async fn account_get<T: serde::de::DeserializeOwned>(
+    id: &str,
+    suffix: &str,
+) -> Result<T, HttpError> {
+    let url = format!("{ACCOUNTS_PATH}/{}{suffix}", urlencoding::encode(id));
+    api_client(&url, "GET", NO_BODY).await
+}
+
+fn check_account(matches: bool) -> Result<(), HttpError> {
+    if matches {
+        Ok(())
+    } else {
+        Err(HttpError::message(
+            "Account response does not match the selected account",
+        ))
+    }
+}
+
+pub async fn get_account(id: &str) -> Result<CoauthAccountSummary, HttpError> {
+    let summary: SingleOutcome<AdminAccountAttributes> = account_get(id, "").await?;
+    check_account(summary.data.id == id)?;
+    Ok(map_admin_account_summary_resource(summary.data))
+}
+
+pub async fn get_account_dids(id: &str) -> Result<AdminAccountDidBindingsOutcome, HttpError> {
+    let bindings: AdminAccountDidBindingsOutcome = account_get(id, "/dids").await?;
+    check_account(bindings.data.iter().all(|row| row.account_id == id))?;
+    Ok(bindings)
+}
+
+pub async fn get_account_claims(id: &str) -> Result<AdminAccountClaimsOutcome, HttpError> {
+    let claims: AdminAccountClaimsOutcome = account_get(id, "/claims").await?;
+    check_account(
+        claims
             .data
-            .into_iter()
-            .map(map_admin_account_claim)
-            .collect(),
-        risk_action_current: current.data.attributes,
-        risk_action_history: history.data,
-        managed_dids: dids.data.into_iter().map(map_admin_did_binding).collect(),
-        account,
-        risk_action_hook: CoauthRiskActionHook {
-            endpoint: bridge.risk_action_path_template.replace("{account_id}", id),
-            approval_mode: bridge.risk_action_approval_mode.clone(),
-        },
-        admin_bridge: bridge,
-        integration_manifest,
-    })
+            .iter()
+            .all(|row| row.account_id.as_deref().is_none_or(|owner| owner == id)),
+    )?;
+    Ok(claims)
+}
+
+pub async fn get_account_risk_state(
+    id: &str,
+) -> Result<AccountRiskActionCurrentOutcome, HttpError> {
+    let current: SingleOutcome<AccountRiskActionCurrentOutcome> =
+        account_get(id, "/risk-action/current").await?;
+    let state = current.data.attributes;
+    check_account(state.account_id == id)?;
+    if state.lifecycle_state.trim().is_empty() {
+        return Err(HttpError::message("Missing risk action lifecycle state"));
+    }
+    Ok(state)
+}
+
+pub async fn get_account_risk_history(
+    id: &str,
+) -> Result<Vec<AccountRiskActionTransitionRecord>, HttpError> {
+    let history: AccountRiskActionHistoryOutcome = account_get(id, "/risk-action/history").await?;
+    check_account(history.data.iter().all(|row| row.account_id == id))?;
+    Ok(history.data)
+}
+
+pub async fn describe_admin_bridge() -> Result<AdminBridgeDescribe, HttpError> {
+    api_client(BRIDGE_DESCRIBE_PATH, "GET", NO_BODY).await
+}
+
+pub async fn describe_integration() -> Result<IntegrationManifest, HttpError> {
+    api_client(COAUTH_INTEGRATION_DESCRIBE_PATH, "GET", NO_BODY).await
 }
 
 /// Remove a managed DID binding from an account. The DID is part of the
@@ -259,28 +232,5 @@ fn map_admin_account_summary_resource(
         is_deactivated,
         created_at: attributes.created_at.map(|t| t.to_rfc3339()),
         updated_at: attributes.updated_at.map(|t| t.to_rfc3339()),
-    }
-}
-
-fn map_admin_did_binding(binding: AdminAccountDidBinding) -> CoauthManagedDidBinding {
-    CoauthManagedDidBinding {
-        did: binding.did,
-        kind: binding.kind,
-        state: binding.state,
-        verification_status: binding.verification_status,
-        primary: binding.primary,
-        last_verified_at: binding.last_verified_at.map(|t| t.to_rfc3339()),
-    }
-}
-
-fn map_admin_account_claim(
-    record: coauth_admin_types::AdminAccountClaimRecord,
-) -> CoauthAccountClaim {
-    CoauthAccountClaim {
-        id: record.id,
-        claim_kind: record.claim_kind,
-        value: record.value,
-        state: Some(record.state),
-        source: Some(record.source),
     }
 }

@@ -213,16 +213,28 @@ pub fn app(_scope: &Scope, theme: sapid::Theme) -> impl Widget + use<> {
                 .label(t("auth.sign_in"))
                 .show_in(scope)
         }
-        _ => authenticated(scope, theme.clone(), route.clone()).show_in(scope),
+        _ => {
+            let live = scope.cage(true);
+            crate::browser::session_sync(
+                scope,
+                (route.page == Page::CoauthAccountShow).then_some(live),
+            )?;
+            authenticated(scope, theme.clone(), route.clone(), live).show_in(scope)
+        }
     })
 }
 
-fn authenticated(scope: &Scope, theme: sapid::Theme, route: Route) -> impl Widget + use<> {
+fn authenticated(
+    scope: &Scope,
+    theme: sapid::Theme,
+    route: Route,
+    live: Cage<bool>,
+) -> impl Widget + use<> {
     let verdict = scope.cage(None::<bool>);
     let message = scope.cage(t("common.loading"));
     let busy = scope.cage(false);
     probe(scope, verdict, message, busy);
-    let allowed = scope.bond(move || verdict.get() == Some(true));
+    let allowed = scope.bond(move || live.get() && verdict.get() == Some(true));
     let rejected = scope.bond(move || verdict.get() == Some(false));
     let no_theme = theme.clone();
     let wait_theme = theme.clone();
@@ -321,7 +333,6 @@ fn shell(theme: sapid::Theme, route: Route) -> impl Widget {
 fn header(theme: sapid::Theme) -> impl Widget {
     widget(move |scope| {
         let show_help = scope.cage(false);
-        crate::browser::session_sync(scope)?;
         crate::utils::drafts::protect_navigation(scope)?;
         crate::browser::keyboard_shortcuts(scope, show_help)?;
         let describe = crate::components::ui::resource(scope, || async {

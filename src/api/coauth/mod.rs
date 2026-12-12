@@ -21,8 +21,10 @@ mod viewer;
 
 pub use accounts::{
     AccountRiskActionExecuteRequestBody, AccountRiskActionProposalRequestBody,
-    execute_account_risk_action, get_account_detail, list_accounts_cursor,
-    remove_account_did_binding, revoke_account_claim, submit_account_risk_action,
+    CoauthAccountSummary, describe_admin_bridge, describe_integration, execute_account_risk_action,
+    get_account, get_account_claims, get_account_dids, get_account_risk_history,
+    get_account_risk_state, list_accounts_cursor, remove_account_did_binding, revoke_account_claim,
+    submit_account_risk_action,
 };
 pub use audit_feed::{AuditFeedFilter, list_audit_feed};
 pub use connector_health::get_connector_health;
