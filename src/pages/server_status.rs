@@ -133,12 +133,15 @@ pub fn page(scope: &Scope, theme: sapid::Theme) -> impl Widget + use<> {
                                 )
                                 .fill((
                                     row()
+                                        .class("server-probe-status-row")
                                         .style(
                                             Style::new()
                                                 .display(Display::Flex)
                                                 .flex_direction(FlexDirection::Row)
+                                                .flex_wrap(glory::style::FlexWrap::Wrap)
                                                 .gap(16.0)
-                                                .align(Align::Center),
+                                                .align(Align::Center)
+                                                .min_width(Length::Px(0.0)),
                                         )
                                         .fill((
                                             status_badge(
@@ -414,12 +417,15 @@ pub(crate) fn describe_card(theme: sapid::Theme, describe: &ServerDescribeDocume
                             .into_iter()
                             .map(|(wire, key)| {
                                 row()
+                                    .class("optional-profile-row")
                                     .style(
                                         Style::new()
                                             .display(Display::Flex)
                                             .flex_direction(FlexDirection::Row)
+                                            .flex_wrap(glory::style::FlexWrap::Wrap)
                                             .gap(8.0)
-                                            .align(Align::Start),
+                                            .align(Align::Start)
+                                            .min_width(Length::Px(0.0)),
                                     )
                                     .fill((
                                         status_badge(
@@ -480,11 +486,12 @@ pub(crate) fn describe_card(theme: sapid::Theme, describe: &ServerDescribeDocume
                     .grid_columns(glory::style::GridTracks::Tracks(
                         vec![glory::style::GridTrack::Fr(1.0); 2],
                     ))
-                    .gap(16.0),
+                    .gap(16.0)
+                    .min_width(Length::Px(0.0)),
             )
             .fill((
                 code_panel(theme.clone(), t("server_status.limits_label"), limits),
-                rate_panel(theme.clone(), describe.rate_limit_policy.as_ref()),
+                rate_panel(theme.clone(), &describe.rate_limit_policy),
             )),
     ));
     body.push(chips(
@@ -593,18 +600,13 @@ fn code_panel(theme: sapid::Theme, title: String, value: String) -> View {
     )
 }
 
-fn rate_panel(
-    theme: sapid::Theme,
-    policy: Option<&arkret_models_discovery::RateLimitPolicy>,
-) -> View {
+fn rate_panel(theme: sapid::Theme, policy: &arkret_models_discovery::RateLimitPolicy) -> View {
     let mut children = vec![code_panel(
         theme.clone(),
         t("server_status.rate_limit_label"),
-        policy
-            .and_then(|policy| serde_json::to_string_pretty(policy).ok())
-            .unwrap_or_else(|| "-".into()),
+        serde_json::to_string_pretty(policy).unwrap_or_else(|_| "-".into()),
     )];
-    for entry in policy.into_iter().flat_map(|policy| &policy.entries) {
+    for entry in &policy.entries {
         let mut details: Vec<View> = Vec::new();
         for selector in [&entry.endpoint, &entry.operation_id].into_iter().flatten() {
             details.push(Box::new(
@@ -654,7 +656,8 @@ fn rate_panel(
                 Style::new()
                     .display(Display::Flex)
                     .flex_direction(FlexDirection::Column)
-                    .gap(8.0),
+                    .gap(8.0)
+                    .min_width(Length::Px(0.0)),
             )
             .fill(children),
     )

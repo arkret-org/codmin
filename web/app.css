@@ -1826,6 +1826,34 @@ html.dark .stat-caption.online {
 }
 
 @media (max-width: 767px) {
+    .server-status-page .sapid-badge {
+        white-space: normal !important;
+    }
+
+    .server-status-page .sapid-badge,
+    .server-status-page .server-info-value,
+    .server-status-page .server-code-panel,
+    .server-status-page .server-code-panel *,
+    .server-status-page .rate-limit-panel,
+    .server-status-page .rate-limit-panel *,
+    .server-status-page .optional-profile-row,
+    .server-status-page .optional-profile-row *,
+    .server-status-page .server-probe-status-row,
+    .server-status-page .server-probe-status-row * {
+        max-width: 100%;
+        min-width: 0;
+        white-space: normal;
+        overflow-wrap: anywhere;
+        word-break: break-word;
+    }
+
+    .server-status-page .service-description-card,
+    .server-status-page .server-info-card,
+    .server-status-page .service-chip-section {
+        min-width: 0;
+        max-width: 100%;
+    }
+
     .detail-grid,
     .stats-grid,
     .server-info-grid,
