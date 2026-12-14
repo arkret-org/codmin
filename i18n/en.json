@@ -13,6 +13,8 @@
   "actors.id": "ID",
   "actors.is_admin": "Admin",
   "actors.last_active": "Last Active",
+  "actors.manage_in_coauth": "Account lifecycle changes (such as disable or erase) are governed by the Account Authority. Use Coauth Accounts to manage this principal's lifecycle.",
+  "actors.open_coauth_accounts": "Open Coauth Accounts",
   "actors.overview": "Overview",
   "actors.realm_count": "Realm count",
   "actors.search_placeholder": "Search actors...",

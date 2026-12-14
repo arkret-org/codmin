@@ -13,6 +13,8 @@
   "actors.id": "ID",
   "actors.is_admin": "管理员",
   "actors.last_active": "最近活跃",
+  "actors.manage_in_coauth": "账号生命周期变更（如停用、注销）统一由 Account Authority 治理，请前往 Coauth 账号管理执行相关风险审批流程。",
+  "actors.open_coauth_accounts": "前往 Coauth 账号管理",
   "actors.overview": "概览",
   "actors.realm_count": "Realm 数量",
   "actors.search_placeholder": "搜索 actor…",

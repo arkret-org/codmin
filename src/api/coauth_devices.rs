@@ -36,6 +36,8 @@ pub async fn revoke_account_device(
     let body = coauth_admin_types::RevokeDeviceRequestBody {
         reason: reason.to_owned(),
         approval_proof: None,
+        approval_approved_at: None,
+        approval_nonce: None,
     };
     let _: coauth_admin_types::DeviceRevocationStatusView =
         api_client(&url, "POST", Some(&body)).await?;

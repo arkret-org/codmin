@@ -204,8 +204,8 @@ mod tests {
         );
         // Numeric id templated.
         assert_eq!(
-            redact_path("/_coland/admin/accounts/12345/deactivate"),
-            "/_coland/admin/accounts/{id}/deactivate"
+            redact_path("/_coauth/admin/accounts/12345/disable"),
+            "/_coauth/admin/accounts/{id}/disable"
         );
         // No ids → unchanged.
         assert_eq!(

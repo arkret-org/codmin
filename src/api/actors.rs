@@ -2,7 +2,8 @@
 //!
 //! `GET /_coland/admin/actors` is the typed cursor-paginated production
 //! query (shared `AdminActorList` contract); search is applied server-side
-//! via `filter[search]`. Account deactivation addresses accounts by DID.
+//! via `filter[search]`. Account lifecycle mutations are governed exclusively
+//! by the Account Authority (`coauth`).
 
 use coland_contracts::admin::{AdminActor, AdminActorList};
 
@@ -30,18 +31,4 @@ pub async fn list_actors(
 pub async fn get_actor(id: &str) -> Result<AdminActor, HttpError> {
     let url = format!("/_coland/admin/actors/{}", urlencoding::encode(id));
     api_client(&url, "GET", NO_BODY).await
-}
-
-/// Deactivate an account by DID (account-lifecycle endpoints address
-/// accounts by principal DID, not by the surrogate `ak:account:` row id).
-pub async fn deactivate_account(did: &str) -> Result<(), HttpError> {
-    let url = format!(
-        "/_coland/admin/accounts/{}/deactivate",
-        urlencoding::encode(did)
-    );
-    let body = serde_json::json!({});
-    super::client::api_confirm(&url, "POST", Some(&body), |value| {
-        value["account_id"].is_string() && value["protocol_state"] == "deactivated"
-    })
-    .await
 }

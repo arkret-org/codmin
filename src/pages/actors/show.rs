@@ -1,19 +1,16 @@
 use glory::prelude::*;
 
-use crate::components::ui::{self, Danger, View};
-use crate::pages::{presentation as p, station};
+use crate::components::ui::{self, View};
+use crate::pages::presentation as p;
 use crate::types::AdminActorExt;
 use crate::utils::i18n::t;
-use crate::utils::net::audit::{AdminAuditOutcome, emit_admin_audit};
 
 pub fn page(scope: &Scope, theme: sapid::Theme, actor_id: String) -> impl Widget + use<> {
-    let id = actor_id.clone();
     let data = ui::resource(scope, move || {
-        let id = id.clone();
+        let id = actor_id.clone();
         async move { crate::api::actors::get_actor(&id).await }
     });
-    let reload = data.clone();
-    ui::resource_view(scope, theme.clone(), data, move |scope, actor| {
+    ui::resource_view(scope, theme.clone(), data, move |_scope, actor| {
         let mut children: Vec<View> = vec![
             p::breadcrumb(theme.clone(), "nav.actors", "/actors", &actor.id),
             ui::heading(
@@ -59,51 +56,18 @@ pub fn page(scope: &Scope, theme: sapid::Theme, actor_id: String) -> impl Widget
             ));
         }
         if !actor.is_deactivated() {
-            let id = actor_id.clone();
-            let success = reload.clone();
             children.push(Box::new(
                 sapid::card()
                     .theme(theme.clone())
                     .title(t("actors.actions"))
-                    .fill(ui::compact_action(
-                        theme.clone(),
-                        t("actors.deactivate"),
-                        ui::action_form(
-                            scope,
+                    .fill(p::stack(vec![
+                        p::plain(t("actors.manage_in_coauth")),
+                        p::link(
                             theme.clone(),
-                            t("actors.deactivate"),
-                            vec![],
-                            Some(
-                                Danger::new(station::suffix(&id))
-                                    .context(&id, "impact.actor", "recovery.none")
-                                    .without_reason(),
-                            ),
-                            move |_| {
-                                let id = id.clone();
-                                async move {
-                                    let result = crate::api::actors::deactivate_account(&id).await;
-                                    match &result {
-                                        Ok(()) => emit_admin_audit(
-                                            "account",
-                                            &id,
-                                            "deactivate",
-                                            AdminAuditOutcome::Accepted,
-                                            None,
-                                        ),
-                                        Err(error) => emit_admin_audit(
-                                            "account",
-                                            &id,
-                                            "deactivate",
-                                            AdminAuditOutcome::Rejected,
-                                            Some(&error.message),
-                                        ),
-                                    }
-                                    result
-                                }
-                            },
-                            move || success.reload(),
+                            t("actors.open_coauth_accounts"),
+                            "/coauth/accounts",
                         ),
-                    )),
+                    ])),
             ));
         } else {
             children.push(Box::new(
