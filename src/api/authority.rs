@@ -15,7 +15,7 @@ use crate::api::client::api_client;
 use crate::utils::net::error::HttpError;
 use crate::utils::security::crypto::random_token;
 
-const AUTHORITY_BUNDLE_PATH: &str = "/_arkret/open/realm-authority/bundle";
+const AUTHORITY_BUNDLE_PATH: &str = "/_arkret/open/realm-authority-bundles/resolve";
 
 /// Fetch the current authority bundle for one Realm.
 ///

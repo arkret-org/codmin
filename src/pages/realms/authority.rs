@@ -24,11 +24,11 @@ pub fn page(scope: &Scope, theme: sapid::Theme, realm_id: String) -> impl Widget
                 vec![
                     (
                         "realm_authority.station_label",
-                        bundle.current_service_id.to_string(),
+                        bundle.current_assertion.current_service_id.to_string(),
                     ),
                     (
                         "realm_authority.generation_label",
-                        bundle.current_generation.to_string(),
+                        bundle.current_assertion.current_generation.to_string(),
                     ),
                     (
                         "realm_authority.last_handoff_label",
@@ -53,11 +53,19 @@ pub fn page(scope: &Scope, theme: sapid::Theme, realm_id: String) -> impl Widget
                         ui::details(vec![
                             (
                                 t("realm_authority.stream_position_label"),
-                                bundle.realm_stream_head.stream_position.to_string(),
+                                bundle
+                                    .current_assertion
+                                    .realm_stream_head
+                                    .stream_position
+                                    .to_string(),
                             ),
                             (
                                 t("realm_authority.head_commit_label"),
-                                bundle.realm_stream_head.commit_id.to_string(),
+                                bundle
+                                    .current_assertion
+                                    .realm_stream_head
+                                    .commit_id
+                                    .to_string(),
                             ),
                             (
                                 t("realm_authority.genesis_event_label"),

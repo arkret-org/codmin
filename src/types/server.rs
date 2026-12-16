@@ -131,7 +131,7 @@ mod tests {
                 "name": "federation.bridge",
                 "kind": "external_interop"
             }],
-            "development_mode": false,
+            "development_only": false,
         })
     }
 
