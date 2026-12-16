@@ -93,19 +93,13 @@ pub(crate) fn verify_page(
         return Err("Station returned inconsistent pagination".to_owned());
     }
     for row in &page.capabilities {
-        if row.selector.grant_id != row.value.id
-            || row
-                .value
-                .realm_id
-                .as_ref()
-                .is_some_and(|realm| Some(realm) != row.source_stream_ref.realm_id())
-        {
+        if row.selector.grant_id != row.value.id || row.value.validate_authority_shape().is_err() {
             return Err("Station returned an inconsistent accepted grant identity".to_owned());
         }
         if filters
             .realm_id
             .as_ref()
-            .is_some_and(|realm| Some(realm) != row.source_stream_ref.realm_id())
+            .is_some_and(|realm| Some(realm) != row.value.realm_id.as_ref())
         {
             return Err("Station returned a grant from another Realm".to_owned());
         }
@@ -208,5 +202,51 @@ mod tests {
         .unwrap();
         assert!(verify_page(&page, &CapabilityFilters::default()).is_ok());
         assert!(verify_page(&page, &CapabilityFilters::parse("", "", "active").unwrap()).is_err());
+    }
+
+    #[test]
+    fn accepted_grant_must_match_authority_root_and_requested_realm() {
+        use arkret_wire::{AccountId, ActorId, EventId, GrantId, RealmId};
+        let event = EventId::from_digest(arkret_canonical::DigestSuite::Sha256, [0x61; 32]);
+        let realm = RealmId::from_event_id(&event);
+        let grant = GrantId::from_event_id(&event);
+        let actor = ActorId::account(AccountId::new(
+            "ak:did_core:web:member.example".parse().unwrap(),
+            "ak:did_core:web:station.example".parse().unwrap(),
+        ));
+        let commit = event.as_str().replacen("ak:event:", "ak:stream_commit:", 1);
+        let root = serde_json::json!({"kind":"realm_root","realm_id":realm,"authority_event_ref":event,"authority_generation":"0"});
+        let wire = serde_json::json!({
+            "selector":{"kind":"capability_grant","grant_id":grant},
+            "revision":{"commit_id":commit,"stream_position":2},
+            "value":{"id":grant,"schema":arkret_wire::SchemaId::CAPABILITY_V1,
+                "realm_id":realm,"issuer_id":actor,"subject":actor,
+                "actions":[arkret_wire::CapabilityActionId::MESSAGE_CREATE],
+                "resources":[{"kind":"realm","realm_id":realm}],
+                "issuer_authority_refs":[root],"authority_depth":1,"authority_root_ref":root,
+                "issued_at":"2026-10-14T00:00:00.000Z","status":"active"}
+        });
+        let mut page: AdminCapabilityList = serde_json::from_value(serde_json::json!({
+            "capabilities":[wire],"total":1,"has_more":false,"filters":{"realm_id":realm}
+        }))
+        .unwrap();
+        let mut filters = CapabilityFilters {
+            realm_id: Some(realm),
+            ..Default::default()
+        };
+        verify_page(&page, &filters).unwrap();
+
+        let other = RealmId::from_event_id(&EventId::from_digest(
+            arkret_canonical::DigestSuite::Sha256,
+            [0x62; 32],
+        ));
+        page.filters.insert("realm_id".into(), other.to_string());
+        filters.realm_id = Some(other.clone());
+        assert!(verify_page(&page, &filters).is_err());
+
+        page.capabilities[0].value.realm_id = Some(other);
+        assert!(verify_page(&page, &filters).is_err());
+        page.capabilities[0].value.realm_id = None;
+        assert!(verify_page(&page, &CapabilityFilters::default()).is_err());
     }
 }

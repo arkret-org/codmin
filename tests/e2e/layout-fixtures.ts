@@ -40,7 +40,6 @@ function capability(realmId: string, principalId: string, revoked = false) {
   const root = { kind: 'realm_root', realm_id: realmId, authority_event_ref: eventRef, authority_generation: '0' };
   return {
     selector: { kind: 'capability_grant', grant_id: grantId },
-    source_stream_ref: { kind: 'realm', realm_id: realmId },
     revision: { commit_id: realmId.replace('ak:realm:', 'ak:stream_commit:'), stream_position: revoked ? 8 : 2 },
     value: {
       id: grantId, schema: 'ak.schema.capability.v1', realm_id: realmId,
@@ -309,7 +308,7 @@ export async function setupLayout(page: Page, { dark = false, language = 'en', d
       const filters = Object.fromEntries([...url.searchParams].filter(([key]) => key.startsWith('filter[')).map(([key, value]) => [key.slice(7, -1), value]));
       let rows = [capability(layoutIds.realm, layoutIds.actor), capability(layoutIds.secondRealm, layoutIds.secondActor, true)];
       if (filters.state && filters.state !== 'all') rows = rows.filter(row => row.value.status === filters.state);
-      if (filters.realm_id) rows = rows.filter(row => row.source_stream_ref.realm_id === filters.realm_id);
+      if (filters.realm_id) rows = rows.filter(row => row.value.realm_id === filters.realm_id);
       if (filters.subject_actor_id) rows = rows.filter(row => JSON.stringify(row.value.subject) === JSON.stringify(JSON.parse(filters.subject_actor_id)));
       return reply({ capabilities: rows, total: rows.length, has_more: false, filters });
     }

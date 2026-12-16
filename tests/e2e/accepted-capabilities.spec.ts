@@ -35,7 +35,7 @@ async function prepare(page: import('@playwright/test').Page, deny = false) {
           : row.value.subject.service_id === target.service_id));
     }
     const realm = url.searchParams.get('filter[realm_id]');
-    if (realm) rows = rows.filter(row => row.source_stream_ref.realm_id === realm);
+    if (realm) rows = rows.filter(row => row.value.realm_id === realm);
     const state = url.searchParams.get('filter[state]');
     if (state && state !== 'all') rows = rows.filter(row => row.value.status === state);
     const total = rows.length;
@@ -94,7 +94,7 @@ test('Service, condition and terminal rows remain distinct; an empty Realm never
   await expect(page.locator('table tbody')).toContainText('Relinquished');
   const service = fixture.capabilities.find(row => row.value.subject.kind === 'service');
   await page.locator('#capability-actor').fill(JSON.stringify(service.value.subject));
-  await page.locator('#capability-realm').fill(service.source_stream_ref.realm_id);
+  await page.locator('#capability-realm').fill(service.value.realm_id);
   await page.locator('#capability-state').selectOption('revoked');
   await apply.click();
   await expect(page.locator('table tbody')).toContainText(service.value.subject.service_id);
@@ -108,7 +108,7 @@ test('Service, condition and terminal rows remain distinct; an empty Realm never
   await page.getByRole('button', {name: /next|下一页|下一步/i}).click();
   await expect(page.locator('table tbody')).toContainText('required_claims');
   await expect(page.locator('table tbody')).toContainText('membership');
-  const realm = service.source_stream_ref.realm_id;
+  const realm = service.value.realm_id;
   const emptyRealm = realm.slice(0, -4) + 'AAAA';
   await page.locator('#capability-realm').fill(emptyRealm);
   await apply.click();
