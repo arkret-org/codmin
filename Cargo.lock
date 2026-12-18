@@ -425,7 +425,7 @@ name = "coauth-admin-types"
 version = "0.3.0"
 dependencies = [
  "arkret-identifiers",
- "arkret-models-collaboration",
+ "arkret-models-kernel",
  "arkret-schema",
  "chrono",
  "coauth-data-model",
@@ -437,7 +437,7 @@ dependencies = [
 name = "coauth-data-model"
 version = "0.3.0"
 dependencies = [
- "arkret-models-collaboration",
+ "arkret-models-kernel",
  "arkret-schema",
  "arkret-wire",
  "chrono",
@@ -454,6 +454,7 @@ dependencies = [
  "arkret-models-crypto",
  "arkret-models-discovery",
  "arkret-models-identity",
+ "arkret-models-kernel",
  "arkret-wire",
  "chrono",
  "coauth-account-types",

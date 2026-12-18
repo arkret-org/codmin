@@ -104,7 +104,7 @@ pub(crate) fn verify_page(
             return Err("Station returned a grant from another Realm".to_owned());
         }
         if let Some(state) = filters.state {
-            use arkret_models_collaboration::governance::grant_constraint::CapabilityGrantStatus;
+            use arkret_models_kernel::governance::grant_constraint::CapabilityGrantStatus;
             let matches = match state {
                 CapabilityGrantState::All => true,
                 CapabilityGrantState::Active => row.value.status == CapabilityGrantStatus::Active,
@@ -119,7 +119,7 @@ pub(crate) fn verify_page(
             }
         }
         if let Some(actor) = &filters.subject_actor_id
-            && !matches!(&row.value.subject, arkret_models_collaboration::governance::grant_constraint::CapabilitySubject::Actor(subject) if subject==actor)
+            && !matches!(&row.value.subject, arkret_models_kernel::governance::grant_constraint::CapabilitySubject::Actor(subject) if subject==actor)
         {
             return Err("Station returned a grant for another complete Actor".to_owned());
         }

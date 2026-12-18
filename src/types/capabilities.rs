@@ -28,7 +28,7 @@ impl CapabilitySummaryExt for CapabilitySummary {
     }
     fn expiry_display(&self) -> String {
         self.value.constraints.iter()
-            .filter(|constraint| constraint.constraint_kind == arkret_models_collaboration::governance::grant_constraint::GrantConstraintKind::Temporal)
+            .filter(|constraint| constraint.constraint_kind == arkret_models_kernel::governance::grant_constraint::GrantConstraintKind::Temporal)
             .filter_map(|constraint| constraint.expires_at).min()
             .map(|at| at.to_rfc3339()).unwrap_or_else(|| "-".to_owned())
     }

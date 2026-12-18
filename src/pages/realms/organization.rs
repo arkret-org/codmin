@@ -1,5 +1,5 @@
-use arkret_models_collaboration::governance::realm_governance::RealmOrganizationLifecyclePhase;
-use arkret_models_collaboration::{
+use arkret_models_kernel::governance::realm_governance::RealmOrganizationLifecyclePhase;
+use arkret_models_kernel::{
     RealmOrganizationControlScope, RealmOrganizationIssuerRole, RealmOrganizationRelationship,
 };
 use coauth_admin_types::organization_admin::{
