@@ -40,10 +40,12 @@ pub fn page(scope: &Scope, theme: sapid::Theme) -> impl Widget + use<> {
                                     p::plain(row.uses_completed),
                                     p::plain(row.uses_pending),
                                     p::plain(p::optional(
-                                        row.expires_at.as_ref().map(chrono::DateTime::to_rfc3339),
+                                        row.expires_at
+                                            .as_ref()
+                                            .map(|value| value.format_rfc3339(false)),
                                     )),
                                     p::plain(&row.realm_id),
-                                    p::plain(row.created_at.to_rfc3339()),
+                                    p::plain(row.created_at.format_rfc3339(false)),
                                 ]
                             })
                             .collect(),

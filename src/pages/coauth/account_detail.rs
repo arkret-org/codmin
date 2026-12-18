@@ -292,7 +292,7 @@ fn bindings_panel(
                         (
                             "did_binding_panel.label_last_verified",
                             common::optional(
-                                binding.last_verified_at.map(|stamp| stamp.to_rfc3339()),
+                                binding.last_verified_at.map(|stamp| stamp.format_rfc3339(false)),
                             ),
                         ),
                     ],
@@ -751,7 +751,7 @@ fn current_fields(value: &coauth_admin_types::AccountRiskActionCurrentOutcome) -
                 "risk_action_panel.detail_recorded_at",
                 value
                     .recorded_at
-                    .map(|value| value.to_rfc3339())
+                    .map(|value| value.format_rfc3339(false))
                     .unwrap_or_else(|| "—".into()),
             ),
             (
@@ -811,7 +811,7 @@ fn history_fields(value: &coauth_admin_types::AccountRiskActionTransitionRecord)
                 "risk_action_panel.label_recorded_at",
                 value
                     .recorded_at
-                    .map(|value| value.to_rfc3339())
+                    .map(|value| value.format_rfc3339(false))
                     .unwrap_or_else(|| "—".into()),
             ),
             (

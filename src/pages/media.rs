@@ -87,7 +87,7 @@ pub fn page(scope: &Scope, theme: sapid::Theme) -> impl Widget + use<> {
                                         } else {
                                             "media.encrypted_no"
                                         })),
-                                        p::plain(row.created_at.to_rfc3339()),
+                                        p::plain(row.created_at.format_rfc3339(false)),
                                     ]
                                 })
                                 .collect(),

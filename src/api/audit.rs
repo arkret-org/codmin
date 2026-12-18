@@ -7,8 +7,9 @@
 //! `effective_scope` are not part of the durable audit record and are no
 //! longer query dimensions.
 
-use chrono::{DateTime, NaiveDateTime, TimeZone, Utc};
+use arkret_canonical::Timestamp;
 use coland_contracts::admin::AdminAuditList;
+use jiff::civil::DateTime as CivilDateTime;
 
 use crate::api::client::{NO_BODY, api_client, build_url};
 use crate::utils::net::error::HttpError;
@@ -50,7 +51,7 @@ impl AuditFilter {
             // The endpoint takes RFC3339 only; normalize the
             // datetime-local input forms the filter UI produces.
             if let Some(value) = value.as_deref().and_then(parse_audit_time) {
-                query.push((key, value.to_rfc3339()));
+                query.push((key, value.format_rfc3339(false)));
             }
         }
         query
@@ -77,23 +78,26 @@ pub async fn list_audit_entries(
 
 /// Parse the filter UI's time inputs: RFC3339, or the two
 /// `datetime-local` shapes (`%Y-%m-%dT%H:%M[:%S]`, treated as UTC).
-fn parse_audit_time(value: &str) -> Option<DateTime<Utc>> {
+fn parse_audit_time(value: &str) -> Option<Timestamp> {
     let value = value.trim();
     if value.is_empty() {
         return None;
     }
-    DateTime::parse_from_rfc3339(value)
-        .map(|dt| dt.with_timezone(&Utc))
+    value
+        .parse::<arkret_canonical::Timestamp>()
+        .map(|dt| dt)
         .ok()
         .or_else(|| {
-            NaiveDateTime::parse_from_str(value, "%Y-%m-%dT%H:%M:%S")
+            CivilDateTime::strptime("%Y-%m-%dT%H:%M:%S", value)
                 .ok()
-                .map(|dt| Utc.from_utc_datetime(&dt))
+                .and_then(|dt| jiff::tz::TimeZone::UTC.to_timestamp(dt).ok())
+                .map(arkret_canonical::Timestamp::from_jiff)
         })
         .or_else(|| {
-            NaiveDateTime::parse_from_str(value, "%Y-%m-%dT%H:%M")
+            CivilDateTime::strptime("%Y-%m-%dT%H:%M", value)
                 .ok()
-                .map(|dt| Utc.from_utc_datetime(&dt))
+                .and_then(|dt| jiff::tz::TimeZone::UTC.to_timestamp(dt).ok())
+                .map(arkret_canonical::Timestamp::from_jiff)
         })
 }
 

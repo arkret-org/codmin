@@ -31,6 +31,6 @@ impl AdminFederationOperationExt for AdminFederationOperation {
     }
 
     fn created_at_display(&self) -> String {
-        self.created_at.to_rfc3339()
+        self.created_at.format_rfc3339(false)
     }
 }

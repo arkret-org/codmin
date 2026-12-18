@@ -3,13 +3,13 @@
 //! The wire DTOs live in `coauth-admin-types`; this module only preserves the
 //! existing codmin names and presentation helpers.
 
-use chrono::{DateTime, Utc};
+use arkret_canonical::Timestamp;
 pub use coauth_admin_types::{
     DeviceMfaState as CoauthDeviceMfaState, DeviceRecord as CoauthDeviceRow,
     DeviceRiskLevel as CoauthDeviceRiskLevel,
 };
 
-pub fn render_optional_timestamp(value: Option<&DateTime<Utc>>) -> String {
+pub fn render_optional_timestamp(value: Option<&Timestamp>) -> String {
     value
         .map(|value| arkret_canonical::format_timestamp_canonical(value.to_owned()))
         .unwrap_or_else(|| "-".to_owned())

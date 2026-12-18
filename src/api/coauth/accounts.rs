@@ -230,7 +230,7 @@ fn map_admin_account_summary_resource(
         primary_principal_id,
         is_locked,
         is_deactivated,
-        created_at: attributes.created_at.map(|t| t.to_rfc3339()),
-        updated_at: attributes.updated_at.map(|t| t.to_rfc3339()),
+        created_at: attributes.created_at.map(|t| t.format_rfc3339(false)),
+        updated_at: attributes.updated_at.map(|t| t.format_rfc3339(false)),
     }
 }

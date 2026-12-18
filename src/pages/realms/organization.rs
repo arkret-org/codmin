@@ -76,10 +76,10 @@ pub fn page(scope: &Scope, theme: sapid::Theme, realm_id: String) -> impl Widget
                                 .collect::<Vec<_>>()
                                 .join(", "),
                         ),
-                        p::plain(row.issued_at.to_rfc3339()),
+                        p::plain(row.issued_at.format_rfc3339(false)),
                         p::plain(
                             row.expires_at
-                                .map(|v| v.to_rfc3339())
+                                .map(|v| v.format_rfc3339(false))
                                 .unwrap_or_else(|| t("realm_organization.no_expiry")),
                         ),
                         p::stack(vec![
@@ -210,14 +210,14 @@ fn control_row(
         p::plain(
             delegation
                 .and_then(|v| v.valid_until)
-                .map(|v| v.to_rfc3339())
+                .map(|v| v.format_rfc3339(false))
                 .unwrap_or_else(|| t("realm_organization.no_expiry")),
         ),
         delegation_badge(theme, delegation),
     ]
 }
 fn delegation_badge(theme: sapid::Theme, delegation: Option<&OrganizationDelegation>) -> View {
-    let now = chrono::Utc::now();
+    let now = arkret_canonical::Timestamp::now();
     let (key, severity) = match delegation {
         None => ("realm_organization.delegation_none", "neutral"),
         Some(v) if v.status == OrganizationDelegationStatus::Revoked || v.revoked_at.is_some() => {
@@ -228,7 +228,7 @@ fn delegation_badge(theme: sapid::Theme, delegation: Option<&OrganizationDelegat
         }
         Some(v)
             if v.valid_until
-                .is_some_and(|until| until <= now + chrono::Duration::days(7)) =>
+                .is_some_and(|until| until <= now + jiff::SignedDuration::from_hours((7) * 24)) =>
         {
             ("realm_organization.delegation_expiring", "warning")
         }

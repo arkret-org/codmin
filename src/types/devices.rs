@@ -22,14 +22,14 @@ impl AdminDeviceExt for AdminDevice {
     }
 
     fn created_at_display(&self) -> Option<String> {
-        self.created_at.map(|ts| ts.to_rfc3339())
+        self.created_at.map(|ts| ts.format_rfc3339(false))
     }
 
     fn updated_at_display(&self) -> Option<String> {
-        self.updated_at.map(|ts| ts.to_rfc3339())
+        self.updated_at.map(|ts| ts.format_rfc3339(false))
     }
 
     fn revoked_at_display(&self) -> Option<String> {
-        self.revoked_at.map(|ts| ts.to_rfc3339())
+        self.revoked_at.map(|ts| ts.format_rfc3339(false))
     }
 }

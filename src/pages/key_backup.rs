@@ -37,7 +37,7 @@ pub fn page(scope: &Scope, theme: sapid::Theme) -> impl Widget + use<> {
                                         p::mono(&row.actor_id),
                                         p::plain(format!("{:?}", row.backup_kind)),
                                         p::plain(&row.backup_version),
-                                        p::plain(row.created_at.to_rfc3339()),
+                                        p::plain(row.created_at.format_rfc3339(false)),
                                         p::mono(&row.ciphertext_digest),
                                     ]
                                 })
@@ -96,11 +96,11 @@ pub fn page(scope: &Scope, theme: sapid::Theme) -> impl Widget + use<> {
                                                 .collect::<Vec<_>>()
                                                 .join(", ")
                                         }),
-                                        p::plain(row.issued_at.to_rfc3339()),
+                                        p::plain(row.issued_at.format_rfc3339(false)),
                                         p::plain(p::optional(
                                             row.expires_at
                                                 .as_ref()
-                                                .map(chrono::DateTime::to_rfc3339),
+                                                .map(|value| value.format_rfc3339(false)),
                                         )),
                                     ]
                                 })

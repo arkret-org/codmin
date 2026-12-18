@@ -27,7 +27,7 @@ arkret-models-crypto = { path = "../arkret-rust-sdk/crates/models-crypto", defau
 arkret-models-discovery = { path = "../arkret-rust-sdk/crates/models-discovery", default-features = false }
 arkret-models-identity = { path = "../arkret-rust-sdk/crates/models-identity", default-features = false }
 arkret-wire = { path = "../arkret-rust-sdk/crates/wire", default-features = false }
-chrono = "0.4.45"
+jiff = { version = "1.1.1", default-features = false, features = ["std", "serde", "js", "tz-system"] }
 coauth-account-types = { path = "../coauth/crates/account-types" }
 coauth-admin-types = { path = "../coauth/crates/admin-types" }
 glory = { version = "=0.13.0", default-features = false, features = ["web", "ssr"] }
@@ -73,7 +73,7 @@ arkret-wire = { workspace = true, default-features = false }
 # Depend on the precise protocol owner crates (default features off so the
 # wasm bundle stays lean — the `client` / `keystore-*` / `salvo` / `mls`
 # features pull native-only deps and are deliberately NOT enabled here).
-chrono = { workspace = true, features = ["serde", "wasmbind"] }
+jiff = { workspace = true }
 coauth-account-types = { workspace = true }
 coauth-admin-types = { workspace = true }
 glory = { workspace = true }

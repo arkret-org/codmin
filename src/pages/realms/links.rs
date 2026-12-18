@@ -217,7 +217,7 @@ fn link_rows(
                             ),
                             p::plain(row.status.as_str()),
                             p::plain(crate::utils::fmt::date::format_iso_datetime(
-                                &row.updated_at.to_rfc3339(),
+                                &row.updated_at.format_rfc3339(false),
                             )),
                         )),
                 ) as crate::components::ui::View

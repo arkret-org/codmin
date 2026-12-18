@@ -54,7 +54,7 @@ pub fn page(scope: &Scope, theme: sapid::Theme) -> impl Widget + use<> {
                                         actor.is_admin.map(p::yes).unwrap_or_else(|| "-".into()),
                                     ),
                                     p::plain(p::optional(
-                                        actor.created_at.map(|value| value.to_rfc3339()),
+                                        actor.created_at.map(|value| value.format_rfc3339(false)),
                                     )),
                                 ]
                             })

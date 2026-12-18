@@ -40,7 +40,7 @@ pub fn page(scope: &Scope, theme: sapid::Theme, realm_id: String) -> impl Widget
                     ),
                     (
                         "realm_authority.assertion_expires_label",
-                        bundle.current_assertion.expires_at.to_rfc3339(),
+                        bundle.current_assertion.expires_at.format_rfc3339(false),
                     ),
                 ],
             ),

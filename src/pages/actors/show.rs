@@ -36,11 +36,11 @@ pub fn page(scope: &Scope, theme: sapid::Theme, actor_id: String) -> impl Widget
                     ),
                     (
                         "actors.created_at",
-                        p::optional(actor.created_at.map(|v| v.to_rfc3339())),
+                        p::optional(actor.created_at.map(|v| v.format_rfc3339(false))),
                     ),
                     (
                         "actors.last_active",
-                        p::optional(actor.last_active_at.map(|v| v.to_rfc3339())),
+                        p::optional(actor.last_active_at.map(|v| v.format_rfc3339(false))),
                     ),
                     ("actors.device_count", p::optional(actor.device_count)),
                     ("actors.realm_count", p::optional(actor.realm_count)),

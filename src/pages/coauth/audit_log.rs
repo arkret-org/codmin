@@ -93,7 +93,7 @@ pub fn page(scope: &Scope, theme: sapid::Theme) -> impl Widget + use<> {
                                 .unwrap_or_else(|| "—".into()),
                         ),
                     ),
-                    common::muted(row.created_at.to_rfc3339()),
+                    common::muted(row.created_at.format_rfc3339(false)),
                     common::cell(format!("{:?}", row.signature_status)),
                 ]
             },

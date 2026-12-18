@@ -44,7 +44,7 @@ pub fn page(
             ("service_routes.authority", detail.authority.clone()),
             (
                 "service_routes.observed_at",
-                detail.observed_at.to_rfc3339(),
+                detail.observed_at.format_rfc3339(false),
             ),
         ];
         if let Some(current) = detail.current_route {
@@ -70,7 +70,10 @@ pub fn page(
                     Some(state) => vec![
                         ("service_routes.version", state.version_id),
                         ("service_routes.history_head", state.method_history_head),
-                        ("service_routes.verified_at", state.verified_at.to_rfc3339()),
+                        (
+                            "service_routes.verified_at",
+                            state.verified_at.format_rfc3339(false),
+                        ),
                     ],
                     None => vec![("service_routes.unknown", String::new())],
                 },
@@ -80,10 +83,13 @@ pub fn page(
                 "service_routes.cache_title",
                 match detail.cache {
                     Some(cache) => vec![
-                        ("service_routes.verified_at", cache.verified_at.to_rfc3339()),
+                        (
+                            "service_routes.verified_at",
+                            cache.verified_at.format_rfc3339(false),
+                        ),
                         (
                             "service_routes.cache_expiry",
-                            cache.cache_expires_at.to_rfc3339(),
+                            cache.cache_expires_at.format_rfc3339(false),
                         ),
                         (
                             "service_routes.routable",

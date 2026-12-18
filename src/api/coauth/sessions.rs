@@ -115,8 +115,8 @@ fn map_oauth2_session(
         client_id: Some(attrs.client_id).filter(|value| !value.is_empty()),
         scope: Some(attrs.scope).filter(|value| !value.is_empty()),
         human_name: attrs.human_name,
-        created_at: Some(attrs.created_at.to_rfc3339()),
-        finished_at: attrs.finished_at.map(|value| value.to_rfc3339()),
+        created_at: Some(attrs.created_at.format_rfc3339(false)),
+        finished_at: attrs.finished_at.map(|value| value.format_rfc3339(false)),
     }
 }
 
@@ -133,8 +133,10 @@ fn map_personal_session(
             .flatten()
             .or_else(|| Some(attrs.actor_user_id).filter(|value| !value.is_empty())),
         name: Some(attrs.human_name).filter(|value| !value.is_empty()),
-        created_at: Some(attrs.created_at.to_rfc3339()),
-        last_active_at: attrs.last_active_at.map(|value| value.to_rfc3339()),
+        created_at: Some(attrs.created_at.format_rfc3339(false)),
+        last_active_at: attrs
+            .last_active_at
+            .map(|value| value.format_rfc3339(false)),
     }
 }
 

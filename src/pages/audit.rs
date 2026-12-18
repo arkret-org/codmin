@@ -75,7 +75,9 @@ pub fn page(scope: &Scope, theme: sapid::Theme) -> impl Widget + use<> {
                                     p::plain(p::optional(row.outcome.as_ref())),
                                     p::mono(row.executed_by().unwrap_or_else(|| "-".into())),
                                     p::mono(row.authorization_ref().unwrap_or_else(|| "-".into())),
-                                    p::plain(p::optional(row.created_at.map(|v| v.to_rfc3339()))),
+                                    p::plain(p::optional(
+                                        row.created_at.map(|v| v.format_rfc3339(false)),
+                                    )),
                                 ]
                             })
                             .collect(),

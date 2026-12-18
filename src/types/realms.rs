@@ -33,7 +33,7 @@ impl AdminRealmItemExt for AdminRealmItem {
     }
 
     fn created_at_display(&self) -> Option<String> {
-        self.created_at.map(|ts| ts.to_rfc3339())
+        self.created_at.map(|ts| ts.format_rfc3339(false))
     }
 }
 

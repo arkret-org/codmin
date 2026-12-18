@@ -150,7 +150,7 @@ fn map_upstream_provider(
         id: resource.id,
         oidc_issuer_uri: attrs.oidc_issuer_uri,
         is_enabled: attrs.disabled_at.is_none(),
-        created_at: Some(attrs.created_at.to_rfc3339()),
+        created_at: Some(attrs.created_at.format_rfc3339(false)),
     }
 }
 
@@ -163,6 +163,6 @@ fn map_upstream_link(
         user_id: attrs.user_id,
         provider_id: Some(attrs.provider_id).filter(|value| !value.is_empty()),
         subject: Some(attrs.subject).filter(|value| !value.is_empty()),
-        created_at: Some(attrs.created_at.to_rfc3339()),
+        created_at: Some(attrs.created_at.format_rfc3339(false)),
     }
 }

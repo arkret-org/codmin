@@ -301,7 +301,7 @@ fn policy_guardrails_from_payload(payload: &AdminPolicyPayload) -> PolicyGuardra
 
 #[cfg(test)]
 mod tests {
-    use chrono::{DateTime, Utc};
+    use arkret_canonical::Timestamp;
     use serde_json::json;
 
     use super::*;
@@ -325,10 +325,10 @@ mod tests {
         );
     }
 
-    fn fixture_timestamp() -> DateTime<Utc> {
-        DateTime::parse_from_rfc3339("2026-08-14T00:00:00Z")
+    fn fixture_timestamp() -> Timestamp {
+        "2026-08-14T00:00:00Z"
+            .parse::<arkret_canonical::Timestamp>()
             .expect("fixture timestamp")
-            .with_timezone(&Utc)
     }
 
     #[test]

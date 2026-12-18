@@ -43,7 +43,7 @@ pub fn page(scope: &Scope, theme: sapid::Theme) -> impl Widget + use<> {
                                     ),
                                     p::mono(
                                         row.cache_expires_at
-                                            .map(|value| value.to_rfc3339())
+                                            .map(|value| value.format_rfc3339(false))
                                             .unwrap_or_else(|| t("service_routes.unknown")),
                                     ),
                                     p::badge(

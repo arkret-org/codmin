@@ -79,8 +79,8 @@ fn map_registration_token(
         uses_allowed,
         uses_completed,
         uses_pending,
-        expires_at: attrs.expires_at.map(|value| value.to_rfc3339()),
-        created_at: Some(attrs.created_at.to_rfc3339()),
+        expires_at: attrs.expires_at.map(|value| value.format_rfc3339(false)),
+        created_at: Some(attrs.created_at.format_rfc3339(false)),
         is_revoked: attrs.revoked_at.is_some(),
     }
 }
