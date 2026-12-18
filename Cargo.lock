@@ -81,6 +81,22 @@ dependencies = [
 ]
 
 [[package]]
+name = "arkret-models-applet"
+version = "0.3.0"
+dependencies = [
+ "arkret-canonical",
+ "arkret-models-collaboration",
+ "arkret-models-crypto",
+ "arkret-models-identity",
+ "arkret-models-kernel",
+ "arkret-wire",
+ "chrono",
+ "regex",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
 name = "arkret-models-collaboration"
 version = "0.3.0"
 dependencies = [
@@ -477,6 +493,7 @@ version = "0.3.0"
 dependencies = [
  "arkret-canonical",
  "arkret-identifiers",
+ "arkret-models-applet",
  "arkret-models-collaboration",
  "arkret-models-crypto",
  "arkret-models-kernel",

@@ -18,7 +18,7 @@ pub fn page(scope: &Scope, theme: sapid::Theme, realm_id: String) -> impl Widget
             .iter()
             .enumerate()
             .map(|(index, focus)| {
-                use arkret_models_collaboration::objects::media::MediaBackendKind;
+                use arkret_models_kernel::objects::media_types::MediaBackendKind;
                 let backend = match focus.focus_kind {
                     MediaBackendKind::Livekit => "livekit",
                     MediaBackendKind::Mediasoup => "mediasoup",
