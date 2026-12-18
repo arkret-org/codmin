@@ -61,6 +61,7 @@ smoke = ["dep:reqwest"]
 
 [dependencies]
 arkret-models-kernel = { workspace = true }
+futures-util = { workspace = true }
 arkret-canonical = { workspace = true, default-features = false }
 arkret-identifiers = { workspace = true, default-features = false }
 arkret-models-crypto = { workspace = true, default-features = false }
@@ -136,7 +137,6 @@ reqwest = { workspace = true, default-features = false, features = ["blocking", 
 serde_json = { workspace = true }
 
 [dev-dependencies]
-futures-util = { workspace = true }
 wasm-bindgen-test = "0.3"
 
 [lints]
