@@ -133,7 +133,6 @@ dependencies = [
  "arkret-canonical",
  "arkret-models-identity",
  "arkret-wire",
- "jiff",
  "serde",
  "serde_json",
  "thiserror",
@@ -183,7 +182,6 @@ dependencies = [
  "arkret-canonical",
  "arkret-identifiers",
  "arkret-wire",
- "jiff",
  "jsonschema",
  "serde",
  "serde_json",
@@ -413,7 +411,6 @@ dependencies = [
  "arkret-models-kernel",
  "arkret-schema",
  "coauth-data-model",
- "jiff",
  "serde",
  "serde_json",
 ]
@@ -426,7 +423,6 @@ dependencies = [
  "arkret-models-kernel",
  "arkret-schema",
  "arkret-wire",
- "jiff",
  "serde",
 ]
 
@@ -436,7 +432,6 @@ version = "0.3.0"
 dependencies = [
  "arkret-canonical",
  "arkret-identifiers",
- "arkret-models-collaboration",
  "arkret-models-crypto",
  "arkret-models-discovery",
  "arkret-models-identity",
@@ -476,7 +471,6 @@ dependencies = [
  "arkret-models-crypto",
  "arkret-models-kernel",
  "arkret-wire",
- "jiff",
  "serde",
  "serde_json",
  "url",

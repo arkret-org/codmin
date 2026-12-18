@@ -21,7 +21,6 @@ unimplemented = "deny"
 [workspace.dependencies]
 arkret-canonical = { path = "../arkret-rust-sdk/crates/canonical", default-features = false }
 arkret-identifiers = { path = "../arkret-rust-sdk/crates/identifiers", default-features = false }
-arkret-models-collaboration = { path = "../arkret-rust-sdk/crates/models-collaboration", default-features = false }
 arkret-models-kernel = { path = "../arkret-rust-sdk/crates/models-kernel", default-features = false }
 arkret-models-crypto = { path = "../arkret-rust-sdk/crates/models-crypto", default-features = false }
 arkret-models-discovery = { path = "../arkret-rust-sdk/crates/models-discovery", default-features = false }
@@ -64,7 +63,6 @@ smoke = ["dep:reqwest"]
 arkret-models-kernel = { workspace = true }
 arkret-canonical = { workspace = true, default-features = false }
 arkret-identifiers = { workspace = true, default-features = false }
-arkret-models-collaboration = { workspace = true, default-features = false }
 arkret-models-crypto = { workspace = true, default-features = false }
 arkret-models-discovery = { workspace = true, default-features = false }
 arkret-models-identity = { workspace = true, default-features = false }
