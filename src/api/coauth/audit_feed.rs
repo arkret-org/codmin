@@ -50,7 +50,10 @@ pub async fn list_audit_feed(
     let resp: AuditFeedOutcome = api_client(&url, "GET", NO_BODY).await?;
     Ok(CursorPage {
         data: resp.data,
-        next_cursor: resp.next_cursor,
+        next: resp
+            .next_cursor
+            .map(crate::types::pagination::NextPage::Cursor)
+            .unwrap_or_default(),
         total: None,
     })
 }

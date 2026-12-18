@@ -55,7 +55,11 @@ pub(crate) fn flatten_jsonapi_page<T, U, F>(
 where
     F: Fn(coauth_admin_types::SingleResource<T>) -> U,
 {
-    let next_cursor = resp.links.next.as_deref().and_then(extract_after_cursor);
+    use crate::types::pagination::NextPage;
+    let next = match resp.links.next.as_deref() {
+        None => NextPage::End,
+        Some(link) => extract_after_cursor(link).map_or(NextPage::Invalid, NextPage::Cursor),
+    };
     let data = resp
         .data
         .unwrap_or_default()
@@ -63,26 +67,35 @@ where
         .map(map)
         .collect::<Vec<_>>();
     let total = resp.meta.count.map(|count| count as u64);
-    CursorPage {
-        data,
-        next_cursor,
-        total,
-    }
+    CursorPage { data, next, total }
 }
 
 fn extract_after_cursor(link: &str) -> Option<String> {
-    let query = link.split_once('?').map(|(_, query)| query)?;
-    let query = query.split('#').next().unwrap_or(query);
-
-    query.split('&').find_map(|pair| {
-        let (key, value) = pair.split_once('=')?;
-        let key = urlencoding::decode(key).ok()?;
-        if key != "page[after]" {
+    let (_, query) = link.split('#').next()?.split_once('?')?;
+    let mut cursor = None;
+    for pair in query.split('&') {
+        let (key, value) = pair.split_once('=').unwrap_or((pair, ""));
+        if urlencoding::decode(key).ok()? != "page[after]" {
+            continue;
+        }
+        if cursor.is_some()
+            || value.as_bytes().iter().enumerate().any(|(i, byte)| {
+                *byte == b'%'
+                    && !value
+                        .as_bytes()
+                        .get(i + 1..i + 3)
+                        .is_some_and(|bytes| bytes.iter().all(u8::is_ascii_hexdigit))
+            })
+        {
             return None;
         }
         let value = urlencoding::decode(value).ok()?.into_owned();
-        (!value.is_empty()).then_some(value)
-    })
+        if value.trim().is_empty() {
+            return None;
+        }
+        cursor = Some(value);
+    }
+    cursor
 }
 
 pub(crate) fn map_single_resource<T, U, F>(resp: coauth_admin_types::SingleOutcome<T>, map: F) -> U
@@ -138,6 +151,14 @@ mod tests {
             extract_after_cursor("/_coauth/admin/items?page[after]="),
             None
         );
-        assert_eq!(extract_after_cursor("not-a-link"), None);
+        for link in [
+            "not-a-link",
+            "/#?page[after]=x",
+            "/?page[after]=x&page%5Bafter%5D=y",
+            "/?page[after]=%zz",
+            "/?page[after]=%20",
+        ] {
+            assert_eq!(extract_after_cursor(link), None);
+        }
     }
 }

@@ -13,7 +13,8 @@ const HEADERS: &[&str] = &[
     "common.actions",
 ];
 pub fn page(scope: &Scope, theme: sapid::Theme) -> impl Widget + use<> {
-    let reveal = scope.cage(String::new());
+    let credential = common::CredentialReveal::new(scope);
+    let reveal = credential.token;
     let row_theme = theme.clone();
     let (body, data) = common::cursor(
         scope,
@@ -43,6 +44,7 @@ pub fn page(scope: &Scope, theme: sapid::Theme) -> impl Widget + use<> {
                 move || changed.reload(),
             );
             let id = row.id.clone();
+            let revision = data.revision;
             let regenerate = ui::action_form_controlled(
                 scope,
                 &mutations,
@@ -58,9 +60,9 @@ pub fn page(scope: &Scope, theme: sapid::Theme) -> impl Widget + use<> {
                 move |_| {
                     let id = id.clone();
                     async move {
-                        let response = coauth::regenerate_personal_session(&id).await?;
-                        reveal.revise(|value| *value = response.access_token.unwrap_or_default());
-                        Ok(())
+                        credential
+                            .submit(revision, coauth::regenerate_personal_session(&id))
+                            .await
                     }
                 },
                 move || data.reload(),
@@ -87,6 +89,7 @@ pub fn page(scope: &Scope, theme: sapid::Theme) -> impl Widget + use<> {
         },
     );
     let changed = data.clone();
+    let revision = data.revision;
     let create = ui::action_form(
         scope,
         theme.clone(),
@@ -95,13 +98,13 @@ pub fn page(scope: &Scope, theme: sapid::Theme) -> impl Widget + use<> {
         None,
         move |values| async move {
             if values[0].trim().is_empty() {
-                return Err(crate::utils::net::error::HttpError::message(
-                    "Session name is required",
-                ));
+                return Err(crate::utils::net::error::HttpError::message(t(
+                    "coauth.personal_sessions.name_required",
+                )));
             }
-            let response = coauth::create_personal_session(values[0].trim()).await?;
-            reveal.revise(|value| *value = response.access_token.unwrap_or_default());
-            Ok(())
+            credential
+                .submit(revision, coauth::create_personal_session(values[0].trim()))
+                .await
         },
         move || changed.reload(),
     );
@@ -112,7 +115,11 @@ pub fn page(scope: &Scope, theme: sapid::Theme) -> impl Widget + use<> {
             common::refresh(theme.clone(), data),
             ui::compact_action(theme.clone(), t("coauth.personal_sessions.create"), create),
         ],
-        vec![token_reveal(scope, theme, reveal), body],
+        vec![
+            credential.notice(),
+            token_reveal(scope, theme, reveal),
+            body,
+        ],
     )
 }
 fn token_reveal(_scope: &Scope, theme: sapid::Theme, reveal: Cage<String>) -> ui::View {
@@ -138,25 +145,17 @@ fn token_reveal(_scope: &Scope, theme: sapid::Theme, reveal: Cage<String>) -> ui
                             };
                             let token = token.clone();
                             let _ = scope.owner().spawn(async move {
-                                let result = if let Some(window) = web_sys::window() {
-                                    wasm_bindgen_futures::JsFuture::from(
-                                        window.navigator().clipboard().write_text(&token),
-                                    )
-                                    .await
-                                    .map(|_| ())
-                                    .map_err(|_| "Failed to copy token")
-                                } else {
-                                    Err("Clipboard is unavailable")
-                                };
+                                let copied = copy_token(&token).await.is_ok();
                                 status.revise(|v| {
-                                    *v = match result {
-                                        Ok(()) => t("coauth.personal_sessions.token_copied"),
-                                        Err(e) => e.into(),
-                                    }
+                                    *v = t(if copied {
+                                        "coauth.personal_sessions.token_copied"
+                                    } else {
+                                        "coauth.personal_sessions.copy_failed"
+                                    })
                                 });
                             });
                         }),
-                    text().content(status),
+                    view().role(Role::Status).fill(text().content(status)),
                     sapid::button()
                         .theme(theme.clone())
                         .label(t("common.close"))
@@ -164,4 +163,20 @@ fn token_reveal(_scope: &Scope, theme: sapid::Theme, reveal: Cage<String>) -> ui
                 )),
         )
     })
+}
+
+async fn copy_token(token: &str) -> Result<(), wasm_bindgen::JsValue> {
+    use wasm_bindgen::{JsCast, JsValue};
+
+    // Missing APIs, synchronous exceptions and denied permissions all leave
+    // the selectable token visible for manual copying.
+    let navigator = web_sys::window().ok_or(JsValue::UNDEFINED)?.navigator();
+    let clipboard = js_sys::Reflect::get(&navigator, &"clipboard".into())?;
+    let write =
+        js_sys::Reflect::get(&clipboard, &"writeText".into())?.dyn_into::<js_sys::Function>()?;
+    let result = write
+        .call1(&clipboard, &token.into())?
+        .dyn_into::<js_sys::Promise>()?;
+    wasm_bindgen_futures::JsFuture::from(result).await?;
+    Ok(())
 }

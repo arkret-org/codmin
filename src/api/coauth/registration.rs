@@ -2,7 +2,7 @@
 
 use serde::Serialize;
 
-use super::pagination::{get_jsonapi_cursor_page, map_single_resource};
+use super::pagination::get_jsonapi_cursor_page;
 use crate::api::client::api_client;
 use crate::types::CursorPage;
 use crate::utils::net::error::HttpError;
@@ -41,15 +41,18 @@ pub async fn list_registration_tokens(
     .await
 }
 
-pub async fn create_registration_token(
-    uses_allowed: Option<u64>,
-) -> Result<CoauthRegistrationToken, HttpError> {
+pub async fn create_registration_token(uses_allowed: Option<u64>) -> Result<String, HttpError> {
     let body = CreateRegistrationTokenBody {
         usage_limit: uses_allowed.map(|value| value.min(u32::MAX as u64) as u32),
     };
-    let resp: coauth_admin_types::SingleOutcome<coauth_admin_types::UserRegistrationToken> =
-        crate::api::client::api_created(USER_REGISTRATION_TOKENS_PATH, Some(&body)).await?;
-    Ok(map_single_resource(resp, map_registration_token))
+    let resp: Result<
+        coauth_admin_types::SingleOutcome<coauth_admin_types::UserRegistrationToken>,
+        _,
+    > = crate::api::client::api_created(USER_REGISTRATION_TOKENS_PATH, Some(&body)).await;
+    super::created_token(
+        resp.map(|r| Some(r.data.attributes.token)),
+        "coauth.registration_tokens.incomplete",
+    )
 }
 
 pub async fn revoke_registration_token(id: &str) -> Result<(), HttpError> {

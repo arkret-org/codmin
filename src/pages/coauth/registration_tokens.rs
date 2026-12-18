@@ -15,7 +15,8 @@ const HEADERS: &[&str] = &[
     "common.actions",
 ];
 pub fn page(scope: &Scope, theme: sapid::Theme) -> impl Widget + use<> {
-    let created = scope.cage(String::new());
+    let credential = common::CredentialReveal::new(scope);
+    let created = credential.token;
     let row_theme = theme.clone();
     let (body, data) = common::cursor(
         scope,
@@ -57,7 +58,7 @@ pub fn page(scope: &Scope, theme: sapid::Theme) -> impl Widget + use<> {
                 common::mono(common::optional(row.token)),
                 common::cell(
                     row.uses_allowed
-                        .map_or_else(|| "Unlimited".into(), |n| n.to_string()),
+                        .map_or_else(|| t("coauth.registration_tokens.unlimited"), |n| n.to_string()),
                 ),
                 common::cell(row.uses_completed.to_string()),
                 common::cell(row.uses_pending.to_string()),
@@ -76,6 +77,7 @@ pub fn page(scope: &Scope, theme: sapid::Theme) -> impl Widget + use<> {
         },
     );
     let changed = data.clone();
+    let revision = data.revision;
     let create = ui::action_form(
         scope,
         theme.clone(),
@@ -105,9 +107,9 @@ pub fn page(scope: &Scope, theme: sapid::Theme) -> impl Widget + use<> {
                         })?,
                 )
             };
-            let response = coauth::create_registration_token(limit).await?;
-            created.revise(|v| *v = response.token.unwrap_or_default());
-            Ok(())
+            credential
+                .submit(revision, coauth::create_registration_token(limit))
+                .await
         },
         move || changed.reload(),
     );
@@ -137,6 +139,6 @@ pub fn page(scope: &Scope, theme: sapid::Theme) -> impl Widget + use<> {
             common::refresh(theme.clone(), data),
             ui::compact_action(theme, t("coauth.registration_tokens.create"), create),
         ],
-        vec![reveal, body],
+        vec![credential.notice(), reveal, body],
     )
 }

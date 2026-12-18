@@ -48,6 +48,15 @@ impl ServerDescribeDocument {
         self.description.validate()
     }
 
+    pub fn delegated_resolvers(&self) -> Vec<String> {
+        use arkret_models_discovery::service_description::InteropSurfaceKind;
+        self.interop_surfaces
+            .iter()
+            .filter(|entry| matches!(entry.kind, InteropSurfaceKind::DelegatedResolver))
+            .map(|entry| entry.name.clone())
+            .collect()
+    }
+
     /// Walk `path` inside the extension envelope.
     pub fn extra_value<'a>(&'a self, path: &[&str]) -> Option<&'a serde_json::Value> {
         let mut current = path
@@ -184,16 +193,21 @@ mod tests {
         );
 
         let describe: ServerDescribeDocument =
-            serde_json::from_value(payload).expect("extended describe should deserialize");
+            serde_json::from_value(payload.clone()).expect("extended describe should deserialize");
 
-        assert_eq!(
-            describe.extra_str(&[
-                "x_coauth_identity_registry_resolver",
-                "delegated_resolver",
-                "resolver"
-            ]),
-            Some("https://resolver.example.com/".to_string())
-        );
+        assert!(describe.delegated_resolvers().is_empty());
+        for name in ["first", "second"] {
+            payload["interop_surfaces"]
+                .as_array_mut()
+                .unwrap()
+                .push(json!({
+                    "kind": "delegated_resolver", "name": name
+                }));
+            let current: ServerDescribeDocument = serde_json::from_value(payload.clone()).unwrap();
+            assert_eq!(current.delegated_resolvers().last().unwrap(), name);
+        }
+        let current: ServerDescribeDocument = serde_json::from_value(payload).unwrap();
+        assert_eq!(current.delegated_resolvers(), ["first", "second"]);
         assert_eq!(
             describe.extra_str(&["x_coauth_admin_audience"]),
             Some("urn:coauth:admin".to_string())

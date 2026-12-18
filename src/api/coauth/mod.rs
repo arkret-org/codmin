@@ -42,3 +42,53 @@ pub use upstream::{
     toggle_upstream_provider,
 };
 pub use viewer::get_viewer;
+
+/// A successful POST may already have rotated a credential. Never retry it
+/// to recover a missing secret, including when decoding a 201 body failed.
+fn created_token(
+    result: Result<Option<String>, crate::utils::net::error::HttpError>,
+    recovery_key: &str,
+) -> Result<String, crate::utils::net::error::HttpError> {
+    let mut error = match result {
+        Ok(Some(token)) if !token.trim().is_empty() => return Ok(token),
+        Ok(_) => crate::utils::net::error::HttpError::message(""),
+        Err(error) if error.status == 201 => error,
+        Err(error) => return Err(error),
+    };
+    error.status = 201;
+    error.message = crate::utils::i18n::t(recovery_key);
+    Err(error)
+}
+
+#[cfg(test)]
+mod credential_tests {
+    use super::created_token;
+    use crate::utils::net::error::HttpError;
+
+    #[test]
+    fn incomplete_created_responses_never_reveal_or_report_success() {
+        for key in [
+            "coauth.personal_sessions.incomplete",
+            "coauth.registration_tokens.incomplete",
+        ] {
+            let mut malformed = HttpError::message("decode failed");
+            malformed.status = 201;
+            for result in [
+                Ok(None),
+                Ok(Some(String::new())),
+                Ok(Some("  ".into())),
+                Err(malformed),
+            ] {
+                let err = created_token(result, key).unwrap_err();
+                assert_eq!(err.status, 201);
+                assert_ne!(err.message, key);
+            }
+            assert_eq!(
+                created_token(Ok(Some("valid".into())), key).unwrap(),
+                "valid"
+            );
+            let err = created_token(Err(HttpError::message("offline")), key).unwrap_err();
+            assert_eq!(err.message, "offline");
+        }
+    }
+}

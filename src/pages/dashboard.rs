@@ -14,11 +14,18 @@ struct DashboardData {
 }
 pub fn page(scope: &Scope, theme: sapid::Theme) -> impl Widget + use<> {
     let data = ui::resource(scope, || async {
+        let (stats, info, describe, status) = futures_util::future::join4(
+            server::get_server_stats(),
+            server::get_server_info(),
+            server::get_server_describe(),
+            server::get_server_status(),
+        )
+        .await;
         Ok(DashboardData {
-            stats: server::get_server_stats().await,
-            info: server::get_server_info().await,
-            describe: server::get_server_describe().await,
-            status: server::get_server_status().await,
+            stats,
+            info,
+            describe,
+            status,
         })
     });
     let refresh = data.clone();
@@ -171,6 +178,7 @@ fn dashboard_content(theme: sapid::Theme, data: DashboardData) -> View {
             "metadata-grid three-columns server-summary-grid",
         ));
     }
+    let authority = describe.and_then(|d| d.authentication_metadata.account_authority.as_ref());
     let known = |value: Option<String>| value.unwrap_or_else(|| "—".into());
     children.push(card(
         theme.clone(),
@@ -182,12 +190,16 @@ fn dashboard_content(theme: sapid::Theme, data: DashboardData) -> View {
                 known(describe.map(|d| d.service_resolution.did.to_string())),
             ),
             (
-                t("dashboard.coauth_issuer_did"),
-                known(describe.and_then(coauth_issuer_did)),
+                t("dashboard.account_origin"),
+                known(authority.map(|a| a.origin.to_string())),
+            ),
+            (
+                t("dashboard.gate_account"),
+                known(authority.map(|a| a.gate_account_base_url.clone())),
             ),
             (
                 t("dashboard.delegated_resolver"),
-                known(describe.and_then(identity_registry_endpoint)),
+                known(describe.map(|d| join_or_dash(&d.delegated_resolvers()))),
             ),
             (
                 t("dashboard.supported_profiles"),
@@ -272,37 +284,12 @@ fn card(
             .fill(children),
     )
 }
-fn non_empty(value: String) -> Option<String> {
-    let value = value.trim().to_string();
-    if value.is_empty() { None } else { Some(value) }
-}
-
 fn join_or_dash(items: &[String]) -> String {
     if items.is_empty() {
         "-".to_string()
     } else {
         items.join(", ")
     }
-}
-
-fn coauth_issuer_did(describe: &ServerDescribeDocument) -> Option<String> {
-    // `authentication_metadata` is the SDK-canonical `AuthenticationMetadata`; coauth carries its
-    // issuer DID in the type's flattened `extra` (`additionalProperties`), so
-    // serialize to JSON before walking for the `issuer_did` key.
-    let authentication_metadata =
-        serde_json::to_value(&describe.authentication_metadata).unwrap_or_default();
-    json_string(&authentication_metadata, &["issuer_did"])
-        .or_else(|| non_empty(describe.service_resolution.did.to_string()))
-}
-
-fn identity_registry_endpoint(describe: &ServerDescribeDocument) -> Option<String> {
-    // coauth-proprietary top-level extension block (not part of the spec
-    // ServiceDescribe shape) — read via the extension envelope.
-    describe.extra_str(&[
-        "x_coauth_identity_registry_resolver",
-        "delegated_resolver",
-        "resolver",
-    ])
 }
 
 fn conformance_level(describe: &ServerDescribeDocument) -> Option<String> {

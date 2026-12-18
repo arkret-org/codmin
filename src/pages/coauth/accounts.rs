@@ -162,7 +162,10 @@ pub fn page(scope: &Scope, theme: sapid::Theme) -> impl Widget + use<> {
                 .collect();
             let previous = current.clone();
             let following = current.clone();
-            let next = page.next_cursor;
+            let (next, page_status) = common::page_navigation(
+                page.next
+                    .checked(cursor_history.iter().filter_map(Option::as_deref)),
+            );
             let page_number = cursor_history.len();
             let previous_cursors = cursor_history.clone();
             let following_cursors = cursor_history;
@@ -183,11 +186,7 @@ pub fn page(scope: &Scope, theme: sapid::Theme) -> impl Widget + use<> {
                                 "{}{}{}",
                                 t("coauth_accounts.page_prefix"),
                                 page_number,
-                                if next.is_some() {
-                                    t("coauth_accounts.page_more")
-                                } else {
-                                    t("coauth_accounts.page_last")
-                                }
+                                page_status
                             )),
                             view().class("pagination-actions").fill((
                                 sapid::button()

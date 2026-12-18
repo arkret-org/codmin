@@ -2,7 +2,7 @@
 
 use serde::Serialize;
 
-use super::pagination::{get_jsonapi_cursor_page, map_single_resource};
+use super::pagination::get_jsonapi_cursor_page;
 use crate::api::client::{NO_BODY, api_client};
 use crate::types::CursorPage;
 use crate::utils::net::error::HttpError;
@@ -30,14 +30,6 @@ pub struct CoauthPersonalSessionView {
     pub name: Option<String>,
     pub created_at: Option<String>,
     pub last_active_at: Option<String>,
-}
-
-#[derive(Debug, Clone, Serialize)]
-#[non_exhaustive]
-pub struct CoauthPersonalSessionOneShot {
-    #[serde(flatten)]
-    pub session: CoauthPersonalSessionView,
-    pub access_token: Option<String>,
 }
 
 pub async fn list_oauth2_sessions(
@@ -72,13 +64,14 @@ pub async fn list_personal_sessions(
     .await
 }
 
-pub async fn create_personal_session(
-    name: &str,
-) -> Result<CoauthPersonalSessionOneShot, HttpError> {
+pub async fn create_personal_session(name: &str) -> Result<String, HttpError> {
     let body = serde_json::json!({ "name": name });
-    let resp: coauth_admin_types::SingleOutcome<coauth_admin_types::PersonalSession> =
-        crate::api::client::api_created(PERSONAL_SESSIONS_PATH, Some(&body)).await?;
-    Ok(map_single_resource(resp, map_personal_session_oneshot))
+    let resp: Result<coauth_admin_types::SingleOutcome<coauth_admin_types::PersonalSession>, _> =
+        crate::api::client::api_created(PERSONAL_SESSIONS_PATH, Some(&body)).await;
+    super::created_token(
+        resp.map(|r| r.data.attributes.access_token),
+        "coauth.personal_sessions.incomplete",
+    )
 }
 
 pub async fn revoke_personal_session(id: &str) -> Result<(), HttpError> {
@@ -93,16 +86,17 @@ pub async fn revoke_personal_session(id: &str) -> Result<(), HttpError> {
     .map(|_| ())
 }
 
-pub async fn regenerate_personal_session(
-    id: &str,
-) -> Result<CoauthPersonalSessionOneShot, HttpError> {
+pub async fn regenerate_personal_session(id: &str) -> Result<String, HttpError> {
     let url = format!(
         "/_coauth/admin/personal-sessions/{}/regenerate",
         urlencoding::encode(id)
     );
-    let resp: coauth_admin_types::SingleOutcome<coauth_admin_types::PersonalSession> =
-        crate::api::client::api_created(&url, NO_BODY).await?;
-    Ok(map_single_resource(resp, map_personal_session_oneshot))
+    let resp: Result<coauth_admin_types::SingleOutcome<coauth_admin_types::PersonalSession>, _> =
+        crate::api::client::api_created(&url, NO_BODY).await;
+    super::created_token(
+        resp.map(|r| r.data.attributes.access_token),
+        "coauth.personal_sessions.incomplete",
+    )
 }
 
 fn map_oauth2_session(
@@ -140,19 +134,9 @@ fn map_personal_session(
     }
 }
 
-fn map_personal_session_oneshot(
-    resource: coauth_admin_types::SingleResource<coauth_admin_types::PersonalSession>,
-) -> CoauthPersonalSessionOneShot {
-    let access_token = resource.attributes.access_token.clone();
-    CoauthPersonalSessionOneShot {
-        session: map_personal_session(resource),
-        access_token,
-    }
-}
-
 #[cfg(test)]
 mod tests {
-    use super::{CoauthPersonalSessionOneShot, CoauthPersonalSessionView};
+    use super::CoauthPersonalSessionView;
 
     #[test]
     fn personal_session_row_drops_token_fields() {
@@ -171,25 +155,5 @@ mod tests {
         let serialized = serde_json::to_value(&row).expect("row serializes");
         assert!(serialized.get("token").is_none());
         assert!(serialized.get("access_token").is_none());
-    }
-
-    #[test]
-    fn personal_session_one_shot_uses_current_access_token_field() {
-        let response = CoauthPersonalSessionOneShot {
-            session: CoauthPersonalSessionView {
-                id: "session-1".to_owned(),
-                user_id: None,
-                name: Some("ops key".to_owned()),
-                created_at: None,
-                last_active_at: None,
-            },
-            access_token: Some("secret-access-token".to_owned()),
-        };
-
-        assert_eq!(response.session.name.as_deref(), Some("ops key"));
-        assert_eq!(
-            response.access_token.as_deref(),
-            Some("secret-access-token")
-        );
     }
 }

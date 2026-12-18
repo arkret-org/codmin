@@ -26,11 +26,11 @@ pub fn page(scope: &Scope, theme: sapid::Theme) -> impl Widget + use<> {
                             )),
                             common::badge(
                                 card_theme.clone(),
-                                if channel.configured {
-                                    "Configured"
+                                t(if channel.configured {
+                                    "coauth.notification_channels.configured"
                                 } else {
-                                    "Off"
-                                },
+                                    "coauth.notification_channels.unconfigured"
+                                }),
                                 if channel.configured {
                                     "success"
                                 } else {

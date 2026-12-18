@@ -7,6 +7,73 @@ use crate::types::CursorPage;
 use crate::utils::i18n::t;
 use crate::utils::net::error::HttpError;
 
+/// Keep the recovery notice outside table rows. Reloading the list can
+/// unmount the form that initiated a credential rotation.
+#[derive(Clone, Copy)]
+pub(super) struct CredentialReveal {
+    pub token: Cage<String>,
+    warning: Cage<String>,
+    busy: Cage<bool>,
+}
+
+impl CredentialReveal {
+    pub fn new(scope: &Scope) -> Self {
+        Self {
+            token: scope.cage(String::new()),
+            warning: scope.cage(String::new()),
+            busy: scope.cage(false),
+        }
+    }
+
+    pub fn notice(self) -> View {
+        ui::reactive(self.warning, |_, message| {
+            if message.is_empty() {
+                return Box::new(glory::prelude::group());
+            }
+            Box::new(text().class("resource-error").content(message))
+        })
+    }
+
+    pub async fn submit(
+        self,
+        revision: Cage<u64>,
+        request: impl Future<Output = Result<String, HttpError>>,
+    ) -> Result<(), HttpError> {
+        if self.busy.get_untracked() {
+            return Err(HttpError::message(t("coauth.credential_pending")));
+        }
+        self.busy.revise(|v| *v = true);
+        self.token.revise(String::clear);
+        self.warning.revise(String::clear);
+        let result = request.await;
+        self.busy.revise(|v| *v = false);
+        match result {
+            Ok(token) => {
+                self.token.revise(|v| *v = token);
+                Ok(())
+            }
+            Err(error) => {
+                if error.status == 201 {
+                    self.warning.revise(|v| *v = error.message.clone());
+                    revision.revise(|v| *v = v.wrapping_add(1));
+                }
+                Err(error)
+            }
+        }
+    }
+}
+
+pub(super) fn page_navigation(
+    next: crate::types::pagination::NextPage,
+) -> (Option<String>, String) {
+    use crate::types::pagination::NextPage;
+    match next {
+        NextPage::Cursor(cursor) => (Some(cursor), t("coauth_accounts.page_more")),
+        NextPage::End => (None, t("coauth_accounts.page_last")),
+        NextPage::Invalid => (None, t("coauth_accounts.page_invalid")),
+    }
+}
+
 pub fn suffix(value: &str) -> String {
     value
         .chars()
@@ -206,18 +273,17 @@ where
             .collect();
         let previous_data = current.clone();
         let next_data = current.clone();
-        let next = page.next_cursor;
+        let (next, page_status) = page_navigation(
+            page.next
+                .checked(history.iter().filter_map(|(cursor, _)| cursor.as_deref())),
+        );
         let paging = Box::new(
             view().class("table-pagination").fill((
                 text().class("text-muted").content(format!(
                     "{}{}{}{range}",
                     t("coauth_accounts.page_prefix"),
                     history.len(),
-                    if next.is_some() {
-                        t("coauth_accounts.page_more")
-                    } else {
-                        t("coauth_accounts.page_last")
-                    }
+                    page_status
                 )),
                 view().class("pagination-actions").fill((
                     sapid::button()
