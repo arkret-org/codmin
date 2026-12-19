@@ -1,11 +1,9 @@
-use std::cell::Cell;
-use std::rc::Rc;
-
 use gloo_net::http::{Headers, Request, RequestBuilder};
 use serde::Serialize;
 use serde::de::DeserializeOwned;
-use web_sys::{AbortController, RequestCredentials};
+use web_sys::RequestCredentials;
 
+use crate::utils::net::deadline::RequestDeadline;
 use crate::utils::net::error::{AdminProblemView, HttpError, display_error};
 use crate::utils::net::perf;
 use crate::utils::security::crypto::random_token;
@@ -135,14 +133,14 @@ async fn raw_fetch<T>(
 
     let rid_value = generate_request_id();
     let rid = Some(rid_value.clone());
-    let abort_controller = AbortController::new().map_err(|e| HttpError {
+    let deadline = RequestDeadline::new(REQUEST_TIMEOUT_MS).map_err(|e| HttpError {
         message: format!("failed to create request abort controller: {e:?}"),
         status: 0,
         body: None,
         request_id: rid.clone(),
         retry_after_ms: None,
     })?;
-    let abort_signal = abort_controller.signal();
+    let abort_signal = deadline.signal();
 
     // S5 token hardening: every admin API call rides the httpOnly
     // session cookie. There is no `Authorization: Bearer <token>`
@@ -196,15 +194,8 @@ async fn raw_fetch<T>(
         })?
     };
 
-    let timed_out = Rc::new(Cell::new(false));
-    let timed_out_for_timer = timed_out.clone();
-    let timeout = gloo_timers::callback::Timeout::new(REQUEST_TIMEOUT_MS, move || {
-        timed_out_for_timer.set(true);
-        abort_controller.abort();
-    });
-
     let response = request.send().await.map_err(|e| HttpError {
-        message: fetch_error_message(&e.to_string(), timed_out.get()),
+        message: fetch_error_message(&e.to_string(), abort_signal.aborted()),
         status: 0,
         body: None,
         request_id: rid.clone(),
@@ -219,13 +210,13 @@ async fn raw_fetch<T>(
     perf::record_api_call(duration_ms);
 
     let text = response.text().await.map_err(|e| HttpError {
-        message: fetch_error_message(&e.to_string(), timed_out.get()),
+        message: fetch_error_message(&e.to_string(), abort_signal.aborted()),
         status,
         body: None,
         request_id: response_rid.clone(),
         retry_after_ms,
     })?;
-    drop(timeout);
+    drop(deadline);
 
     if !(200..300).contains(&status) {
         let (message, error_body) = format_admin_error(status, &text, retry_after_ms);
@@ -308,6 +299,11 @@ async fn request<T, B: Serialize>(
         async || crate::api::auth::handle_unauthorized().await,
     )
     .await
+}
+
+/// Only an explicit sign-in can establish a new browser session.
+pub(super) async fn initial_viewer<T: DeserializeOwned>(url: &str) -> Result<T, HttpError> {
+    raw_fetch(url, "GET", None, &Success::json(200), None).await
 }
 
 /// Read a required HTTP 200 JSON result.

@@ -64,8 +64,9 @@ pub async fn list_personal_sessions(
     .await
 }
 
-pub async fn create_personal_session(name: &str) -> Result<String, HttpError> {
-    let body = serde_json::json!({ "name": name });
+pub async fn create_personal_session(
+    body: coauth_admin_types::CreatePersonalSessionRequest,
+) -> Result<String, HttpError> {
     let resp: Result<coauth_admin_types::SingleOutcome<coauth_admin_types::PersonalSession>, _> =
         crate::api::client::api_created(PERSONAL_SESSIONS_PATH, Some(&body)).await;
     super::created_token(
@@ -86,13 +87,19 @@ pub async fn revoke_personal_session(id: &str) -> Result<(), HttpError> {
     .map(|_| ())
 }
 
-pub async fn regenerate_personal_session(id: &str) -> Result<String, HttpError> {
+pub async fn regenerate_personal_session(id: &str, expires_in: u32) -> Result<String, HttpError> {
     let url = format!(
         "/_coauth/admin/personal-sessions/{}/regenerate",
         urlencoding::encode(id)
     );
     let resp: Result<coauth_admin_types::SingleOutcome<coauth_admin_types::PersonalSession>, _> =
-        crate::api::client::api_created(&url, NO_BODY).await;
+        crate::api::client::api_created(
+            &url,
+            Some(&coauth_admin_types::RegeneratePersonalSessionRequest {
+                expires_in: Some(expires_in),
+            }),
+        )
+        .await;
     super::created_token(
         resp.map(|r| r.data.attributes.access_token),
         "coauth.personal_sessions.incomplete",

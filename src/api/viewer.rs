@@ -8,5 +8,9 @@ use crate::utils::net::error::HttpError;
 const VIEWER_PATH: &str = "/_coland/admin/viewer";
 
 pub async fn get_viewer() -> Result<AccountView, HttpError> {
-    api_client(VIEWER_PATH, "GET", NO_BODY).await
+    if crate::api::auth::is_authenticated() {
+        api_client(VIEWER_PATH, "GET", NO_BODY).await
+    } else {
+        crate::api::client::initial_viewer(VIEWER_PATH).await
+    }
 }

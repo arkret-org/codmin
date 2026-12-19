@@ -31,5 +31,10 @@ pub async fn get_realm_authority_bundle(realm_id: &str) -> Result<RealmAuthority
     request.validate().map_err(|error| {
         HttpError::message(format!("invalid authority bundle request: {error}"))
     })?;
-    api_client(AUTHORITY_BUNDLE_PATH, "POST", Some(&request)).await
+    let bundle: RealmAuthorityBundle =
+        api_client(AUTHORITY_BUNDLE_PATH, "POST", Some(&request)).await?;
+    bundle
+        .validate_for_request(&request, arkret_canonical::Timestamp::now())
+        .map_err(|e| HttpError::message(format!("Invalid Realm authority response: {e}")))?;
+    Ok(bundle)
 }

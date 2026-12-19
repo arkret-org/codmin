@@ -75,15 +75,14 @@ pub async fn get_space(space_id: &str) -> Result<SpaceHierarchy, HttpError> {
 
 async fn list_all_spaces() -> Result<Vec<AdminSpaceView>, HttpError> {
     let mut cursor = None::<String>;
+    let mut history = super::CursorHistory::default();
     let mut rows = Vec::new();
     loop {
         let page = list_spaces(cursor.as_deref(), 1000, "").await?;
         rows.extend(page.data);
-        match page.next_cursor {
-            Some(next) if !next.is_empty() && cursor.as_deref() != Some(next.as_str()) => {
-                cursor = Some(next);
-            }
-            _ => break,
+        cursor = history.advance(page.next_cursor)?;
+        if cursor.is_none() {
+            break;
         }
     }
     Ok(rows)

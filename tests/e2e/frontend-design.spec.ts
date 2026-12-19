@@ -85,6 +85,8 @@ test('policy uses boolean and bounded integer controls while preserving typed re
   await expect(submit).toBeDisabled();
   expect(writes).toHaveLength(0);
   await priority.fill('42');
+  await form.getByRole('textbox', { name: /^Effect / }).fill('deny');
+  await form.getByRole('textbox', { name: 'Actions (JSON array)' }).fill('["media.upload"]');
   await expect(submit).toBeDisabled();
   await form.getByRole('checkbox', { name: 'I reviewed the scopes and subjects: * or an empty value matches all.', exact: true }).check();
   await form.getByRole('textbox', { name: 'Subject reference', exact: true }).fill(layoutIds.realm);
@@ -98,6 +100,8 @@ test('policy uses boolean and bounded integer controls while preserving typed re
   await expect(form.locator('.action-message')).toContainText('Completed');
   expect(writes[0].active).toBe(false);
   expect(writes[0].resource.priority).toBe(42);
+  expect(writes[0].effect).toBe('deny');
+  expect(writes[0].actions).toEqual(['media.upload']);
   expect(writes[0].subject_ref).toBe(layoutIds.realm);
   await page.setViewportSize({ width: 390, height: 844 });
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);

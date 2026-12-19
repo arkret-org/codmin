@@ -22,7 +22,7 @@
   text-align: center;
 }
 @media (prefers-color-scheme: dark) {
-  html:not([data-theme="light"]) #arkret-startup {
+  html:not(.light) #arkret-startup {
     --startup-canvas: #171d1a;
     --startup-ink: #edf1eb;
     --startup-muted: #b0bbb3;
@@ -31,7 +31,7 @@
     color-scheme: dark;
   }
 }
-html[data-theme="dark"] #arkret-startup {
+html.dark #arkret-startup {
   --startup-canvas: #171d1a;
   --startup-ink: #edf1eb;
   --startup-muted: #b0bbb3;

@@ -65,12 +65,16 @@ pub async fn create_policy(req: &CreatePolicyRequest) -> Result<AdminPolicy, Htt
     Ok(policy_from_document(resp))
 }
 
-pub async fn update_policy(id: &str, req: &CreatePolicyRequest) -> Result<AdminPolicy, HttpError> {
+pub async fn update_policy(
+    existing: &AdminPolicy,
+    req: &CreatePolicyRequest,
+) -> Result<AdminPolicy, HttpError> {
     if request_targets_pin_policy(req) {
         return Err(pin_policy_unavailable_error());
     }
     require_operator_policy_request(req)?;
-    let body = upsert_body(Some(id.to_string()), req)?;
+    let mut body = upsert_body(Some(existing.id.clone()), req)?;
+    body.resource = existing.opaque_resource.clone();
     let resp: AdminPolicyDocument =
         api_client("/_coland/self/policies", "POST", Some(&body)).await?;
     Ok(policy_from_document(resp))
@@ -114,40 +118,42 @@ fn upsert_body(
 fn payload_parts(
     req: &CreatePolicyRequest,
 ) -> Result<(PolicyEffect, Vec<String>, Value, Vec<Value>), HttpError> {
-    let rules = req.rules.clone().unwrap_or_default();
+    let rules = req
+        .rules
+        .as_ref()
+        .ok_or_else(|| HttpError::message(crate::utils::i18n::t("policy.invalid_rules")))?;
     let rules_value = rules.as_value();
     let effect = match rules_value.get("effect").and_then(Value::as_str) {
         // The wire spelling lives in the SDK type's serde impl (spec
         // four-value `policy_effect` closed set); decision-only values such
         // as `soft_deny` / `hard_deny` are rejected here.
         Some(value) => serde_json::from_value::<PolicyEffect>(Value::String(value.to_owned()))
-            .map_err(|_| {
-                HttpError::message(format!("unsupported policy effect from server: {value}"))
-            })?,
-        None => PolicyEffect::Allow,
+            .map_err(|_| HttpError::message(format!("Unsupported policy effect: {value}")))?,
+        None => {
+            return Err(HttpError::message(crate::utils::i18n::t(
+                "policy.invalid_rules",
+            )));
+        }
     };
-    let actions = rules_value
-        .get("actions")
-        .and_then(Value::as_array)
-        .map(|values| {
-            values
-                .iter()
-                .filter_map(Value::as_str)
-                .map(ToString::to_string)
-                .collect::<Vec<_>>()
-        })
-        .filter(|values| !values.is_empty())
-        .unwrap_or_else(|| vec!["*".to_string()]);
-    let obligations = rules_value
-        .get("obligations")
-        .and_then(Value::as_array)
-        .cloned()
-        .unwrap_or_default();
+    let invalid = || HttpError::message(crate::utils::i18n::t("policy.invalid_rules"));
+    let actions: Vec<String> =
+        serde_json::from_value(rules_value.get("actions").ok_or_else(invalid)?.clone())
+            .map_err(|_| invalid())?;
+    if actions.is_empty()
+        || actions
+            .iter()
+            .any(|action| action.trim().is_empty() || action.trim() != action)
+    {
+        return Err(invalid());
+    }
+    let obligations = match rules_value.get("obligations") {
+        None => Vec::new(),
+        Some(value) => value.as_array().ok_or_else(invalid)?.clone(),
+    };
     let resource = json!({
         "name": req.name,
         "description": req.description,
         "priority": req.priority,
-        "rules": rules.into_value(),
     });
     Ok((effect, actions, resource, obligations))
 }
@@ -164,6 +170,7 @@ fn policy_from_document(doc: AdminPolicyDocument) -> AdminPolicy {
         "obligations": doc.payload.obligations,
     })));
     AdminPolicy {
+        opaque_resource: doc.payload.resource,
         name: doc.policy_id.clone(),
         id: doc.policy_id,
         policy_kind: Some(doc.policy_kind).filter(|s| !s.is_empty()),

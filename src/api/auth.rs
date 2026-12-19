@@ -329,11 +329,12 @@ pub async fn handle_oauth_callback(code: &str, state: Option<&str>) -> Result<()
     let response = send_oauth_form_request("/oauth/token", &form_body).await?;
     if response.status >= 400 {
         return Err(make_err(format!(
-            "Token exchange failed ({}): {}",
-            response.status, response.text
+            "Token exchange failed ({})",
+            response.status
         )));
     }
 
+    clear_session_marker();
     // S5: the bearer credential rides back as an httpOnly cookie set by
     // coauth, NOT in the JSON body. We still parse the body for
     // optional metadata (id_token nonce, expiry hint, scope) but never
@@ -373,23 +374,16 @@ pub async fn handle_oauth_callback(code: &str, state: Option<&str>) -> Result<()
         }
     }
 
-    // Mark the session as active for the JS-visible UI checks. The
-    // value `"1"` carries no entropy.
-    storage::set_item(SESSION_ACTIVE_KEY, "1");
-    persist_token_expiry(token_resp.expires_in);
-
-    match crate::api::viewer::get_viewer().await {
-        Ok(viewer_resp) => {
-            storage::set_item("user_id", viewer_resp.principal_id.as_str());
-            if let Some(profile) = viewer_resp.profile.as_ref() {
-                storage::set_item("user_display_name", &profile.display_name);
-            }
-        }
-        Err(err) => {
-            log::warn!("OAuth viewer fetch failed after token exchange: {}", err);
-        }
+    let viewer = crate::api::viewer::get_viewer().await?;
+    if !viewer.is_server_admin {
+        return Err(make_err(crate::utils::i18n::t("auth.admin_required")));
     }
-
+    storage::set_item("user_id", viewer.principal_id.as_str());
+    if let Some(profile) = viewer.profile.as_ref() {
+        storage::set_item("user_display_name", &profile.display_name);
+    }
+    persist_token_expiry(token_resp.expires_in);
+    storage::set_item(SESSION_ACTIVE_KEY, "1");
     Ok(())
 }
 
@@ -493,7 +487,6 @@ pub async fn refresh_oauth_token() -> bool {
         Err(_) => return false,
     };
 
-    storage::set_item(SESSION_ACTIVE_KEY, "1");
     persist_token_expiry(token_resp.expires_in);
     true
 }

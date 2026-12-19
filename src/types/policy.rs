@@ -18,10 +18,6 @@ impl PolicyRuleSet {
     pub fn as_value(&self) -> &serde_json::Value {
         &self.0
     }
-
-    pub fn into_value(self) -> serde_json::Value {
-        self.0
-    }
 }
 
 impl From<serde_json::Value> for PolicyRuleSet {
@@ -42,6 +38,8 @@ impl From<serde_json::Value> for PolicyObligation {
 
 #[derive(Debug, Clone, Serialize, PartialEq)]
 pub struct AdminPolicy {
+    #[serde(skip)]
+    pub(crate) opaque_resource: serde_json::Value,
     pub id: String,
     pub name: String,
     pub policy_kind: Option<String>,

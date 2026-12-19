@@ -37,6 +37,7 @@ async fn list_filtered_media(
     needle: &str,
 ) -> Result<ListResponse<AdminMediaView>, HttpError> {
     let mut cursor = None::<String>;
+    let mut history = super::CursorHistory::default();
     let mut matched = Vec::new();
 
     loop {
@@ -46,11 +47,9 @@ async fn list_filtered_media(
                 .into_iter()
                 .filter(|row| media_row_matches(row, needle)),
         );
-        match resp.next_cursor {
-            Some(next) if !next.is_empty() && cursor.as_deref() != Some(next.as_str()) => {
-                cursor = Some(next);
-            }
-            _ => break,
+        cursor = history.advance(resp.next_cursor)?;
+        if cursor.is_none() {
+            break;
         }
     }
 

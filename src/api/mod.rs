@@ -25,3 +25,23 @@ pub mod server;
 pub mod service_routes;
 pub mod spaces;
 pub mod viewer;
+
+/// Track every continuation token across one complete collection read.
+#[derive(Default)]
+struct CursorHistory(std::collections::HashSet<String>);
+
+impl CursorHistory {
+    fn advance(
+        &mut self,
+        next: Option<String>,
+    ) -> Result<Option<String>, crate::utils::net::error::HttpError> {
+        if let Some(token) = next.as_ref()
+            && (token.is_empty() || !self.0.insert(token.clone()))
+        {
+            return Err(crate::utils::net::error::HttpError::message(
+                crate::utils::i18n::t("common.invalid_cursor"),
+            ));
+        }
+        Ok(next)
+    }
+}
