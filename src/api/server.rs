@@ -46,6 +46,6 @@ pub async fn get_coland_health() -> Result<HealthEnvelope, HttpError> {
 pub async fn get_coauth_health() -> Result<HealthEnvelope, HttpError> {
     let url = crate::utils::net::session::coauth_public_url()
         .map(|base| format!("{}/health", base.trim_end_matches('/')))
-        .unwrap_or_else(|| "/health".to_string());
+        .ok_or_else(|| HttpError::message("Account Authority URL is required"))?;
     api_client(&url, "GET", NO_BODY).await
 }

@@ -294,6 +294,11 @@ async fn request<T, B: Serialize>(
     body: Option<B>,
     success: Success<T>,
 ) -> Result<T, HttpError> {
+    if url.starts_with("/_coauth/") && !crate::utils::net::session::has_coauth() {
+        return Err(HttpError::message(crate::utils::i18n::t(
+            "hardening.coauth_not_configured",
+        )));
+    }
     let body = body.as_ref().map(json_body).transpose()?;
     crate::api::auth::refresh_if_expiring_soon().await;
     let key = is_mutation_method(method).then(generate_idempotency_key);

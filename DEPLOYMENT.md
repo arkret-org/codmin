@@ -5,7 +5,7 @@ the Gitea workflow.
 
 ## Runtime Model
 
-`codmin` is a static Glory/Sapid WASM bundle served by nginx. At container start, `docker-entrypoint.sh` writes `/usr/share/nginx/html/config.json` and renders nginx upstream proxy settings from environment variables.
+`codmin` is a static Glory/Sapid WASM bundle served by nginx. At container start, `docker-entrypoint.sh` writes `/runtime/config.json` and renders nginx upstream proxy settings from environment variables.
 
 ## Environment Variables
 
@@ -34,14 +34,14 @@ CSP header and the routing table below.
 | --- | --- | --- |
 | `/` (SPA fall-through) | codmin nginx | Serves `index.html`; SPA router takes over. |
 | `/healthz` | codmin nginx | Static liveness probe — serves `index.html` so missing bundle returns 503. |
-| `/healthz/deep` | codmin nginx → `${COLAND_URL}/healthz` | Readiness probe; returns 503 if coland is unreachable within 2s. |
+| `/healthz/deep` | codmin nginx → `${COLAND_URL}/health` | Readiness probe; returns 503 if coland is unreachable within 2s. |
 | `/config.json` | codmin nginx | Runtime config rendered at boot from env. |
 | `/_arkret/self/events/` | `${COLAND_URL}` | Event ingestion. |
 | `/_arkret/self/sync/` | `${COLAND_URL}` | Sync long-poll. |
 | `/_arkret/find/directory/` | `${COLAND_URL}` | Directory queries. |
 | `/_arkret/` (other trust circles) | `${COLAND_URL}` | Remaining self/root/find/peer/open/edge surface. |
-| coauth `/_coauth/admin/*` resource roots (accounts, claims, oauth2-sessions, personal-sessions, upstream-oauth-*, user-registration-tokens, connector-health, notification-*, audit-feed, bridge) | `${COAUTH_URL}` | coauth admin endpoints (RBAC enforced server-side); longest-prefix match wins over coland. |
-| `/_coland/admin/` (everything else) | `${COLAND_URL}` | coland operator surface (spaces, moderation, federation, server, media, etc.). |
+| coauth `/_coauth/admin/*` resource roots (accounts, claims, oauth-sessions, personal-sessions, upstream-oauth-*, user-registration-tokens, connector-health, notification-*, audit-feed, bridge) | `${COAUTH_URL}` | coauth admin endpoints (RBAC enforced server-side); longest-prefix match wins over coland. |
+| `/_coland/` and `/health` | `${COLAND_URL}` | Station administration, self policies, root identity recovery policies and health. |
 | `/auth/` and `/_arkret/gate/` | `${COAUTH_URL}` | Token + session endpoints. |
 | `/authorize`, `/oauth/`, `/.well-known/` | `${COAUTH_URL}` | OAuth2 PKCE strand + discovery. |
 | `*.wasm`, `*.js`, `*.css`, images | codmin nginx (`Cache-Control: public, immutable`) | Bundle assets. |
@@ -56,7 +56,7 @@ upstreams.
 ## Local Container Run
 
 ```bash
-docker build -t codmin:local .
+docker build -f codmin/Dockerfile -t codmin:local .
 docker run --rm -p 9090:80 \
   -e COLAND_URL=http://coland:8008 \
   -e COAUTH_URL=http://coauth:7080 \
@@ -88,7 +88,7 @@ The nginx template sets CSP, `X-Frame-Options: DENY`, `Referrer-Policy: no-refer
 
 The CSP `script-src` directive includes `'wasm-unsafe-eval'` (required
 by the Glory WASM bundle) but intentionally OMITS `'unsafe-eval'` and
-`'unsafe-inline'`. New agent-UI dialogs use the existing
+`'unsafe-inline'`. Confirmation dialogs use the existing
 Glory/Sapid controls with explicit confirmation phrases and do not
 introduce any inline-script or eval-based dialog framework; the strict
 CSP is preserved.
@@ -102,13 +102,6 @@ admin-scoped route, and MUST reject disallowed actions with
 `capability_denied`. If a codmin operator forges a request
 through DevTools or curl with a stale token, the server-side RBAC layer
 is the one that says no.
-
-The `GrantedCapabilitiesView` component (rendered above the
-agent provision wizard and other destructive forms) shows the
-operator's current grant list before submission to reduce the
-"click → 403 surprise" loop, but the destructive button is still
-visible regardless: only the backend can authoritatively reject the
-action.
 
 ## Database migration
 
@@ -158,7 +151,7 @@ For region-loss scenarios:
    DID, not a region; existing operator capability rows survive the
    failover. No re-grant cycle is required.
 4. **Verification** — load `/healthz/deep` (browser-side it returns 200
-   only when `${COLAND_URL}/healthz` is reachable within 2s) and walk
+   only when `${COLAND_URL}/health` is reachable within 2s) and walk
    the operator smoke-test in `docs/admin-onboarding.md`.
 
 Recovery time objective (RTO) is bounded by the slowest upstream
@@ -167,7 +160,7 @@ replacement); plan for 5-10 minutes end-to-end including DNS TTLs.
 
 ## List pagination
 
-All admin list pages (`/agents`, `/applets`, `/devices`, `/spaces`,
+All admin list pages (`/devices`, `/spaces`,
 `/federation`) use cursor pagination as of Phase 5. The previous
 `page + total` model was migrated off because offset pagination forces
 the backend into an `O(N)` scan to compute `total` whenever the table

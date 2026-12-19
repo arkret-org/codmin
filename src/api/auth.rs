@@ -378,7 +378,7 @@ pub async fn handle_oauth_callback(code: &str, state: Option<&str>) -> Result<()
     storage::set_item(SESSION_ACTIVE_KEY, "1");
     persist_token_expiry(token_resp.expires_in);
 
-    match crate::api::coauth::get_viewer().await {
+    match crate::api::viewer::get_viewer().await {
         Ok(viewer_resp) => {
             storage::set_item("user_id", viewer_resp.principal_id.as_str());
             if let Some(profile) = viewer_resp.profile.as_ref() {
@@ -503,7 +503,7 @@ pub async fn verify_admin() -> Result<bool, HttpError> {
         return Err(make_err("Not authenticated".into()));
     }
 
-    let viewer = crate::api::coauth::get_viewer().await?;
+    let viewer = crate::api::viewer::get_viewer().await?;
     Ok(viewer.is_server_admin)
 }
 

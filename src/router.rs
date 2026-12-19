@@ -44,7 +44,6 @@ pub enum Page {
     CoauthAccountList,
     CoauthAccountShow,
     CoauthAccountDevices,
-    CoauthCapabilities,
     CoauthOAuth2Sessions,
     CoauthPersonalSessions,
     CoauthUpstreamProviders,
@@ -108,7 +107,6 @@ pub fn resolve(path: &str) -> Route {
         ["coauth", "accounts"] => (Page::CoauthAccountList, vec![]),
         ["coauth", "accounts", p2] => (Page::CoauthAccountShow, vec![p2.to_string()]),
         ["coauth", "accounts", p2, "devices"] => (Page::CoauthAccountDevices, vec![p2.to_string()]),
-        ["coauth", "capabilities"] => (Page::CoauthCapabilities, vec![]),
         ["coauth", "oauth2-sessions"] => (Page::CoauthOAuth2Sessions, vec![]),
         ["coauth", "personal-sessions"] => (Page::CoauthPersonalSessions, vec![]),
         ["coauth", "upstream-providers"] => (Page::CoauthUpstreamProviders, vec![]),
@@ -373,7 +371,7 @@ fn header(theme: sapid::Theme) -> impl Widget {
             sapid::native_select("header-language")
                 .theme(theme.clone())
                 .class("app-header-language")
-                .label("Language")
+                .label(t("nav.language"))
                 .value(language)
                 .options(
                     crate::utils::i18n::Language::all()
@@ -592,7 +590,6 @@ fn navigation_groups(
     if crate::utils::net::session::has_coauth() {
         sections[1].1.extend(entries(&[
             ("nav.coauth_accounts", "/coauth/accounts", "users"),
-            ("nav.coauth_capabilities", "/coauth/capabilities", "shield"),
             ("nav.oauth2_sessions", "/coauth/oauth2-sessions", "key"),
             ("nav.personal_tokens", "/coauth/personal-sessions", "key"),
             (
@@ -797,9 +794,6 @@ fn content(theme: sapid::Theme, route: Route) -> impl Widget {
         Page::CoauthAccountDevices => {
             pages::coauth::devices::page(scope, theme.clone(), route.params[0].clone())
                 .show_in(scope)
-        }
-        Page::CoauthCapabilities => {
-            pages::coauth::capabilities::page(scope, theme.clone()).show_in(scope)
         }
         Page::CoauthOAuth2Sessions => {
             pages::coauth::oauth2_sessions::page(scope, theme.clone()).show_in(scope)

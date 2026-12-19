@@ -149,7 +149,7 @@ pub fn page(scope: &Scope, theme: sapid::Theme) -> impl Widget + use<> {
                     "policy.name",
                     "policy.policy_kind",
                     "policy.scope",
-                    "Subject",
+                    "policy.subject",
                     "policy.enabled",
                     "policy.priority",
                     "policy.guardrails",

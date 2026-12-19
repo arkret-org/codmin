@@ -11,7 +11,7 @@ pub fn page(scope: &Scope, theme: sapid::Theme) -> impl Widget + use<> {
             theme.clone(),
             t("key_backup.title"),
             t("key_backup.subtitle"),
-            vec![("series_id", ""), ("backup_kind", "")],
+            vec![("key_backup.series_id", ""), ("key_backup.backup_kind", "")],
             |q| async move {
                 let series = (!q.field(0).trim().is_empty()).then(|| q.field(0).trim());
                 let kind = (!q.field(1).trim().is_empty()).then(|| q.field(1).trim());
@@ -23,12 +23,12 @@ pub fn page(scope: &Scope, theme: sapid::Theme) -> impl Widget + use<> {
                         p::table(
                             theme,
                             &[
-                                "backup_id",
-                                "actor_id",
-                                "backup_kind",
-                                "backup_version",
-                                "created_at",
-                                "ciphertext_digest",
+                                "key_backup.backup_id",
+                                "key_backup.actor_id",
+                                "key_backup.backup_kind",
+                                "key_backup.backup_version",
+                                "key_backup.created_at",
+                                "key_backup.ciphertext_digest",
                             ],
                             rows.iter()
                                 .map(|row| {
@@ -51,7 +51,7 @@ pub fn page(scope: &Scope, theme: sapid::Theme) -> impl Widget + use<> {
             scope,
             theme,
             t("key_backup.recovery_policies"),
-            vec![("principal_id", "")],
+            vec![("key_backup.principal_id", "")],
             |q| async move {
                 let principal = if q.field(0).trim().is_empty() {
                     None
@@ -70,12 +70,12 @@ pub fn page(scope: &Scope, theme: sapid::Theme) -> impl Widget + use<> {
                         p::table(
                             theme.clone(),
                             &[
-                                "policy_id",
-                                "policy_revision",
-                                "trust_domain",
-                                "methods",
-                                "issued_at",
-                                "expires_at",
+                                "key_backup.policy_id",
+                                "key_backup.policy_revision",
+                                "key_backup.trust_domain",
+                                "key_backup.methods",
+                                "key_backup.issued_at",
+                                "key_backup.expires_at",
                             ],
                             rows.iter()
                                 .map(|row| {

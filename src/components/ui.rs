@@ -176,7 +176,12 @@ pub fn resource_content<T: Clone + 'static>(
     render: impl Fn(&Scope, T) -> View + 'static,
 ) -> View {
     reactive(source.data, move |scope, result| match result {
-        None => Box::new(text().class("loading").content(t("common.loading"))),
+        None => Box::new(
+            view()
+                .role(Role::Status)
+                .class("loading")
+                .fill(text().content(t("common.loading"))),
+        ),
         Some(Ok(value)) => render(scope, value),
         Some(Err(error)) => {
             let reload = source.clone();

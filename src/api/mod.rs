@@ -24,3 +24,4 @@ pub mod realms;
 pub mod server;
 pub mod service_routes;
 pub mod spaces;
+pub mod viewer;

@@ -55,6 +55,9 @@ pub fn page(scope: &Scope, theme: sapid::Theme, actor_id: String) -> impl Widget
                     .content(t("actors.deactivation_federation_incomplete_detail")),
             ));
         }
+        if !actor.is_deactivated() && !crate::utils::net::session::has_coauth() {
+            return p::stack(children);
+        }
         if !actor.is_deactivated() {
             children.push(Box::new(
                 sapid::card()

@@ -153,7 +153,7 @@ server {
     # nginx error_page so the probe fails as expected.
     location = /healthz/deep {
         access_log off;
-        proxy_pass ${COLAND_URL}/healthz;
+        proxy_pass ${COLAND_URL}/health;
         proxy_set_header Host \$host;
         proxy_connect_timeout 2s;
         proxy_read_timeout 2s;
@@ -222,6 +222,7 @@ if can_resolve_url_host "$COLAND_URL"; then
     # (e.g. /_coland/root/identity/recovery-*). coauth
     # keeps its own `/_coauth/` namespace declared above.
     write_proxy_location "/_coland/" "$COLAND_URL"
+    write_proxy_location "= /health" "$COLAND_URL"
 else
     if ! grep -q "resolver " /etc/nginx/conf.d/default.conf; then
         [ -n "$RESOLVERS" ] || RESOLVERS="127.0.0.11"
@@ -243,6 +244,7 @@ EOF
     write_dynamic_proxy_location "/_arkret/" "coland_backend"
     # coland operator + product surface at `/_coland/*`.
     write_dynamic_proxy_location "/_coland/" "coland_backend"
+    write_dynamic_proxy_location "= /health" "coland_backend"
 fi
 
 cat >> /etc/nginx/conf.d/default.conf <<EOF

@@ -268,7 +268,7 @@ test('all administrative routes mount their real Glory widgets and show recovera
     '/devices', '/capabilities', '/handles', '/handles/handle-1', '/key-backup', '/audit',
     '/invite-tokens', '/policy', '/server-status', '/service-routes', '/service-routes/service-1/station', '/hardening',
     '/coauth/audit-log', '/coauth/accounts', '/coauth/accounts/account-1', '/coauth/accounts/account-1/devices',
-    '/coauth/capabilities', '/coauth/oauth2-sessions', '/coauth/personal-sessions',
+    '/coauth/oauth2-sessions', '/coauth/personal-sessions',
     '/coauth/upstream-providers', '/coauth/upstream-links', '/coauth/registration-tokens',
     '/coauth/notification-channels', '/coauth/notification-templates', '/coauth/connector-health',
   ];

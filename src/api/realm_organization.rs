@@ -46,7 +46,12 @@ pub async fn get_realm_organization_admin_view(
 
     let mut controls = Vec::new();
     let mut unavailable_control_ids = Vec::new();
+    let configured = crate::utils::net::session::has_coauth();
     for organization_id in organization_ids {
+        if !configured {
+            unavailable_control_ids.push(organization_id);
+            continue;
+        }
         let path = format!(
             "/_coauth/admin/organizations/{}",
             urlencoding::encode(&organization_id)

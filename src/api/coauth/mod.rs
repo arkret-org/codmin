@@ -17,7 +17,6 @@ mod pagination;
 mod registration;
 mod sessions;
 mod upstream;
-mod viewer;
 
 pub use accounts::{
     AccountRiskActionExecuteRequestBody, AccountRiskActionProposalRequestBody,
@@ -41,7 +40,6 @@ pub use upstream::{
     delete_upstream_provider, list_upstream_links, list_upstream_providers,
     toggle_upstream_provider,
 };
-pub use viewer::get_viewer;
 
 /// A successful POST may already have rotated a credential. Never retry it
 /// to recover a missing secret, including when decoding a 201 body failed.

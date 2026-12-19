@@ -469,13 +469,11 @@ dependencies = [
  "arkret-canonical",
  "arkret-identifiers",
  "arkret-models-applet",
- "arkret-models-collaboration",
  "arkret-models-crypto",
  "arkret-models-kernel",
  "arkret-wire",
  "serde",
  "serde_json",
- "url",
 ]
 
 [[package]]

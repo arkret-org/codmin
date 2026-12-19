@@ -49,7 +49,7 @@ pub fn current_user() -> CurrentUser {
 /// against. Populated by `pages::login` once `/config.json` has been
 /// fetched.
 pub fn coauth_public_url() -> Option<String> {
-    storage::get_item("coauth_public_url")
+    storage::get_item("coauth_public_url").filter(|url| !url.trim().is_empty())
 }
 
 /// Convenience for the sidebar / dashboard surfaces that hide the

@@ -51,43 +51,41 @@ async function prepare(page: import('@playwright/test').Page, deny = false) {
   return {requests};
 }
 
-for (const path of ['/capabilities', '/coauth/capabilities']) {
-  test(`${path}: accepted current rows, cursor and complete account filtering`, async ({page}) => {
-    const state = await prepare(page);
-    await page.goto(path);
-    await expect(page.locator('.list-toolbar .filter-fields')).toBeVisible();
-    await expect(page.locator('table tbody tr')).toHaveCount(2);
-    const first = await page.locator('table tbody tr').first().textContent();
-    const next = page.getByRole('button', {name: /next|下一页|下一步/i});
-    await next.click();
-    await expect.poll(() => state.requests.some(url => url.searchParams.has('cursor'))).toBe(true);
-    await expect(page.locator('table tbody tr').first()).not.toHaveText(first || '');
-    const account = fixture.capabilities.find(row => row.value.subject.kind === 'account').value.subject;
-    await page.getByRole("textbox", { name: "Complete subject ActorId JSON (optional)", exact: true }).fill(JSON.stringify(account));
-    await page.getByRole('button', {name: /apply filters|应用筛选/i}).click();
-    await expect.poll(() => state.requests.some(url => !!url.searchParams.get('filter[subject_actor_id]'))).toBe(true);
-    const applied = state.requests.at(-1)!;
-    expect(JSON.parse(applied.searchParams.get('filter[subject_actor_id]')!)).toEqual(account);
-    expect(applied.searchParams.has('cursor')).toBe(false);
-    await expect(page.locator('table tbody')).toContainText(account.account_id.station_id);
-    const count = state.requests.length;
-    await page.getByRole("textbox", { name: "Complete subject ActorId JSON (optional)", exact: true }).fill('ak:did_core:web:holder.example');
-    await page.getByRole('button', {name: /apply filters|应用筛选/i}).click();
-    await expect(page.getByText(/complete Account or Service ActorId/i)).toBeVisible();
-    expect(state.requests.length).toBe(count);
-  });
-}
+test(`/capabilities: accepted current rows, cursor and complete account filtering`, async ({page}) => {
+  const state = await prepare(page);
+  await page.goto('/capabilities');
+  await expect(page.locator('.list-toolbar .filter-fields')).toBeVisible();
+  await expect(page.locator('table tbody tr')).toHaveCount(2);
+  const first = await page.locator('table tbody tr').first().textContent();
+  const next = page.getByRole('button', {name: /next|下一页|下一步/i});
+  await next.click();
+  await expect.poll(() => state.requests.some(url => url.searchParams.has('cursor'))).toBe(true);
+  await expect(page.locator('table tbody tr').first()).not.toHaveText(first || '');
+  const account = fixture.capabilities.find(row => row.value.subject.kind === 'account').value.subject;
+  await page.getByRole("textbox", { name: "Complete subject ActorId JSON (optional)", exact: true }).fill(JSON.stringify(account));
+  await page.getByRole('button', {name: /apply filters|应用筛选/i}).click();
+  await expect.poll(() => state.requests.some(url => !!url.searchParams.get('filter[subject_actor_id]'))).toBe(true);
+  const applied = state.requests.at(-1)!;
+  expect(JSON.parse(applied.searchParams.get('filter[subject_actor_id]')!)).toEqual(account);
+  expect(applied.searchParams.has('cursor')).toBe(false);
+  await expect(page.locator('table tbody')).toContainText(account.account_id.station_id);
+  const count = state.requests.length;
+  await page.getByRole("textbox", { name: "Complete subject ActorId JSON (optional)", exact: true }).fill('ak:did_core:web:holder.example');
+  await page.getByRole('button', {name: /apply filters|应用筛选/i}).click();
+  await expect(page.getByText(/complete Account or Service ActorId/i)).toBeVisible();
+  expect(state.requests.length).toBe(count);
+});
 
 test('operator denial stays visible on the capabilities page', async ({page}) => {
   await prepare(page, true);
-  await page.goto('/coauth/capabilities');
+  await page.goto('/capabilities');
   await expect(page.getByText(/operator permission denied|capability denied/i)).toBeVisible();
   await expect(page.locator('table')).toHaveCount(0);
 });
 
 test('Service, condition and terminal rows remain distinct; an empty Realm never falls back', async ({page}) => {
   const state = await prepare(page);
-  await page.goto('/coauth/capabilities');
+  await page.goto('/capabilities');
   await expect(page.locator('table tbody tr')).toHaveCount(2);
   const apply = page.getByRole('button', {name: /apply filters|应用筛选/i});
   await page.getByRole("textbox", { name: "Status", exact: true }).fill('relinquished');

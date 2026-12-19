@@ -97,7 +97,7 @@ const pages=[
   ['/federation','Federation'],['/federation/ak%3Aoperation%3A0199a3a6-8000-7000-8000-000000000001','Federation operation'],['/media','Media'],['/handles','Handles'],
   ['/handles/handle-1234','Active Handle detail'],['/handles/handle-5678','Revoked Handle detail'],
   ['/invite-tokens','Invite tokens'],['/policy','Policy'],
-  ['/capabilities','Capabilities'],['/coauth/capabilities','Authz capability grants'],
+  ['/capabilities','Capabilities'],
   ['/key-backup','Key backup and recovery policies'],
   [`/realms/${encodeURIComponent(layoutIds.realm)}/links`,'Realm links'],
   [`/realms/${encodeURIComponent(layoutIds.realm)}/media-service`,'Realm media service'],

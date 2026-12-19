@@ -49,8 +49,8 @@ pub fn page(scope: &Scope, theme: sapid::Theme) -> impl Widget + use<> {
                             "audit.actor_id",
                             "audit.realm_id",
                             "audit.outcome",
-                            "executed_by",
-                            "authz_ref",
+                            "audit.executed_by",
+                            "audit.authz_ref",
                             "audit.timestamp",
                         ],
                         rows.iter()

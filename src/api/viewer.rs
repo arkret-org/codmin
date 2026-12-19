@@ -1,4 +1,4 @@
-//! coauth admin viewer (current operator identity).
+//! Station admin viewer (current operator identity).
 
 use arkret_models_kernel::account_operations::AccountView;
 
