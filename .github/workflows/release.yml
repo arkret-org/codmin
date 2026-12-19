@@ -45,7 +45,7 @@ jobs:
         with:
           repository: ${{ github.repository_owner }}/arkret-rust-sdk
           path: arkret-rust-sdk
-          ref: ${{ github.ref_type == 'tag' && '813a041a224a4ed0bc39b0a071b9a587510384e9' || 'main' }}
+          ref: ${{ github.ref_type == 'tag' && 'b2210816380fcba65a4c7d1d8b4b33a8a6beb65b' || 'main' }}
           token: ${{ secrets.CI_REPO_TOKEN || github.token }}
 
       - name: Check out coauth
@@ -53,7 +53,7 @@ jobs:
         with:
           repository: ${{ github.repository_owner }}/coauth
           path: coauth
-          ref: ${{ github.ref_type == 'tag' && 'ac082a74fa371cdb313b463a94a14fab0b691fa6' || 'main' }}
+          ref: ${{ github.ref_type == 'tag' && '80812c2004287d638ad0c3bfefb7af192ea5b098' || 'main' }}
           token: ${{ secrets.CI_REPO_TOKEN || github.token }}
 
       - name: Check out coland
@@ -61,7 +61,7 @@ jobs:
         with:
           repository: ${{ github.repository_owner }}/coland
           path: coland
-          ref: ${{ github.ref_type == 'tag' && 'a6a0c528815b514167e9fd648de636901475e6e3' || 'main' }}
+          ref: ${{ github.ref_type == 'tag' && '616f9125b9b79eb2897d6e561794a4a09fc474d5' || 'main' }}
           token: ${{ secrets.CI_REPO_TOKEN || github.token }}
 
       - name: Checkout floria
@@ -69,7 +69,7 @@ jobs:
         with:
           repository: ${{ github.repository_owner }}/floria
           path: floria
-          ref: ${{ github.ref_type == 'tag' && '11f18f51df7de681bd126df0ab68a0faba13f343' || 'main' }}
+          ref: ${{ github.ref_type == 'tag' && '2cf44f5bb48b15628ebf887287a6a97a77078c6a' || 'main' }}
           token: ${{ secrets.CI_REPO_TOKEN || github.token }}
 
       - name: Checkout garth
@@ -77,7 +77,7 @@ jobs:
         with:
           repository: ${{ github.repository_owner }}/garth
           path: garth
-          ref: ${{ github.ref_type == 'tag' && '36210c1e2b83ef831a4d07404a669fe7510846b8' || 'main' }}
+          ref: ${{ github.ref_type == 'tag' && '962e252b77297e578d735ee51631a0715709cfd9' || 'main' }}
           token: ${{ secrets.CI_REPO_TOKEN || github.token }}
 
       - name: Checkout bridges
@@ -85,7 +85,7 @@ jobs:
         with:
           repository: ${{ github.repository_owner }}/bridges
           path: bridges
-          ref: ${{ github.ref_type == 'tag' && '5bfa7e86d3a6e7d4d34175b23e064748153dadc1' || 'main' }}
+          ref: ${{ github.ref_type == 'tag' && '5aef6f06f61664a2ad5dbba2ce10161150960cf8' || 'main' }}
           token: ${{ secrets.CI_REPO_TOKEN || github.token }}
 
       - name: Checkout arkret
@@ -93,7 +93,7 @@ jobs:
         with:
           repository: ${{ github.repository_owner }}/arkret
           path: arkret
-          ref: ${{ github.ref_type == 'tag' && '5c8be2dcd9f4f8abc7d685ac2101077a7fd36e8c' || 'main' }}
+          ref: ${{ github.ref_type == 'tag' && 'a0e25bfa998e0193d9cb1d54ce864cd955bec1be' || 'main' }}
           token: ${{ secrets.CI_REPO_TOKEN || github.token }}
 
       - name: Checkout savfox
