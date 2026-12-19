@@ -79,6 +79,7 @@ pub fn page(scope: &Scope, theme: sapid::Theme, realm_id: String) -> impl Widget
                         p::plain(row.issued_at.format_rfc3339(false)),
                         p::plain(
                             row.expires_at
+                                .flatten()
                                 .map(|v| v.format_rfc3339(false))
                                 .unwrap_or_else(|| t("realm_organization.no_expiry")),
                         ),

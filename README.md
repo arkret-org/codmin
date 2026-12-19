@@ -125,7 +125,7 @@ The UI reads `/config.json` on the sign-in page. A typical local config is:
 ## Build
 
 ```bash
-cargo install wasm-bindgen-cli --version 0.2.129 --locked
+cargo install wasm-bindgen-cli --version "$(python scripts/build-web.py --print-bindgen-version)" --locked
 python scripts/build-web.py --release
 ```
 

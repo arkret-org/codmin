@@ -53,7 +53,8 @@ test('dashboard restores six metrics, grouped navigation, compact header and res
   await expect(page.getByRole('heading',{name:'Dashboard',exact:true})).toBeVisible();
   await expect(page.locator('.loading,.resource-error')).toHaveCount(0);
   await expect(page.locator('.stat-value').first()).toHaveCSS('font-size','24px');
-  const sidebar=await page.locator('.sapid-sidebar-dock').boundingBox();
+  // The outer sidebar owns the 1px divider and the 256px grid track.
+  const sidebar=await page.locator('.sapid-shell-body > .sapid-sidebar').boundingBox();
   const main=await page.getByRole('main').boundingBox();
   const header=await page.getByRole('banner').boundingBox();
   expect(sidebar!.width).toBe(256);expect(main!.x).toBe(256);expect(header!.height).toBe(56);

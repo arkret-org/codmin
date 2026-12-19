@@ -37,13 +37,13 @@ function capability(realmId: string, principalId: string, revoked = false) {
   const grantId = realmId.replace('ak:realm:', 'ak:grant:');
   const actor = { kind: 'account', account_id: { principal_id: principalId, station_id: layoutIds.station } };
   const issuer = { kind: 'account', account_id: { principal_id: layoutIds.actor, station_id: layoutIds.station } };
-  const root = { kind: 'realm_root', realm_id: realmId, authority_event_ref: eventRef, authority_generation: '0' };
+  const root = { kind: 'realm_root', realm_id: realmId, authority_event_id: eventRef, authority_generation: '0' };
   return {
     selector: { kind: 'capability_grant', grant_id: grantId },
     revision: { commit_id: realmId.replace('ak:realm:', 'ak:stream_commit:'), stream_position: revoked ? 8 : 2 },
     value: {
-      id: grantId, schema: 'ak.schema.capability.v1', realm_id: realmId,
-      issuer_id: issuer, subject: actor, actions: ['ak.message.create'], resources: [{ kind: 'realm', realm_id: realmId }],
+      realm_id: realmId,
+      issuer_actor_id: issuer, subject: actor, actions: ['ak.message.create'], resources: [{ kind: 'realm', realm_id: realmId }],
       issuer_authority_refs: [root], authority_depth: 1, authority_root_ref: root,
       issued_at: created, status: revoked ? 'revoked' : 'active',
       ...(revoked ? { revoked_by: issuer, revoked_at: recent } : {}),
@@ -61,16 +61,17 @@ const backupRows = [0, 1].map(index => ({
   actor_id: { kind: 'account', account_id: accountIdentity },
   backup_kind: 'secret_storage', backup_version: 'kb_1', series_id: backupSeries, series_sequence: index,
   created_at: index ? recent : created, ciphertext_digest: backupDigest,
-  encryption: { recipient_method: index ? 'recovery_public_key' : 'secret_storage_key', ...(index ? { recipient_key_ref: 'recovery-hpke-1' } : {}) },
+  contents: [{ item_kind: 'account_data_namespace_key', secret_id: 'preferences' }],
+  encryption: { recipient_kind: index ? 'recovery_public_key' : 'secret_storage_key', ...(index ? { recipient_key_ref: 'recovery-hpke-1' } : {}) },
   ...(index ? { supersedes_id: 'ak:backup:01964137-2000-7000-8000-000000000001', supersedes_digest: backupDigest, expires_at: expires } : {}),
 }));
 const policyRows = [
   { policy_id: 'ak:policy:01964137-3000-7000-8000-000000000002', account_id: accountIdentity, policy_revision: 2,
-    acceptance_basis_ref: layoutIds.realm.replace('ak:realm:', 'ak:stream_commit:'), trust_domain: 'ak:trust_domain:station.example',
+    acceptance_basis_commit_id: layoutIds.realm.replace('ak:realm:', 'ak:stream_commit:'), trust_domain: 'ak:trust_domain:station.example',
     supersedes_id: 'ak:policy:01964137-3000-7000-8000-000000000001', issued_at: recent, accepted_at: recent, expires_at: expires,
     methods: [{ kind: 'did_root' }, { kind: 'trusted_recovery_service', services: [{ service_id: 'ak:did_core:web:recovery.example', audience: 'https://recovery.example', authorization_verification_method: 'did:web:recovery.example#recovery-authorization' }] }] },
   { policy_id: 'ak:policy:01964137-3000-7000-8000-000000000001', account_id: accountIdentity, policy_revision: 1,
-    acceptance_basis_ref: layoutIds.secondRealm.replace('ak:realm:', 'ak:stream_commit:'), trust_domain: 'ak:trust_domain:station.example',
+    acceptance_basis_commit_id: layoutIds.secondRealm.replace('ak:realm:', 'ak:stream_commit:'), trust_domain: 'ak:trust_domain:station.example',
     issued_at: created, expires_at: recent, methods: [] },
 ];
 const organizationId = 'ak:did_core:web:engineering.example';
@@ -126,7 +127,7 @@ const describe = {
   service_id: layoutIds.station,
   service_resolution: { did: 'did:web:station.example', method_history_head: 'fixture-method-head', version_id: 'fixture-v1' },
   trust_domain: 'ak:trust_domain:station.example', service_kind: 'station', protocol_version: '1.0',
-  supported_profiles: [], supported_operation_bundles: ['ak.operation_bundle.station.http_core_current.v1'],
+  supported_profiles: [], supported_operation_bundles: ['ak.operation_bundle.station.http_core_active.v1'],
   transport_bindings: [{ kind: 'http_json', base_url: 'https://station.example/', extension_profile_required: null }],
   supported_features: [],
   authentication_metadata: {
@@ -138,7 +139,7 @@ const describe = {
   rate_limit_policy: { policy_tag: '1', entries: [] },
   plaintext_visibility: { max_visibility: 'private_plaintext', data_classes: ['message_content'] },
   verified_profiles: [], interop_surfaces: [{ name: 'federation.bridge', kind: 'external_interop' }],
-  development_mode: false,
+  development_only: false,
 };
 
 const bridge = {
@@ -242,8 +243,8 @@ export async function setupLayout(page: Page, { dark = false, language = 'en', d
     if (path.startsWith('/_') || path === '/config.json') requests.push(`${method} ${url.pathname}${url.search}`);
     const reply = (json: unknown) => route.fulfill({ json });
     if (path === '/config.json') return reply({ coauth_public_url: url.origin, oauth_client_id: '01GFWR28C4KNE04WG3HKXB7C9R' });
-    if (path === '/_coland/admin/viewer') return reply({ principal_id: layoutIds.actor, state: 'active', devices: [], is_server_admin: true });
-    if (path === '/_arkret/describe') return reply({ ...describe, development_mode: developmentMode });
+    if (path === '/_coland/admin/viewer') return reply({ principal_id: layoutIds.actor, state: 'active', devices: [], server_administrator_enabled: true });
+    if (path === '/_arkret/describe') return reply({ ...describe, development_only: developmentMode });
     if (path === '/_coland/admin/server/info') return reply({ server_version: '0.3.0', protocol_version: '1.0', server_name: 'Arkret Engineering', uptime: 86400, service_id: layoutIds.station, trust_domain: 'station.example', development_mode: false, allow_public_registration: false });
     if (path === '/_coland/admin/server/stats') return reply({ actor_count: 1284, active_actor_count: 1128, realm_count: 32, device_count: 2048, federation_peer_count: 8, applet_count: 12, blob_count: 8492, blob_total_size: 7516192768, generated_at: recent });
     if (path === '/_coland/admin/server/status') return reply({ status: 'ok', service_id: layoutIds.station, storage: 'postgres', development_mode: false, checked_by: layoutIds.actor, generated_at: recent, counts: { accounts: 1284, devices: 2048, realms: 32 } });

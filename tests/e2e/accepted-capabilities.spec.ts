@@ -16,7 +16,7 @@ async function prepare(page: import('@playwright/test').Page, deny = false) {
     localStorage.setItem('language', JSON.stringify('en'));
   });
   await page.route('**/_coland/admin/viewer', route => route.fulfill({
-    json: { principal_id: 'ak:did_core:web:operator.example', state: 'active', is_server_admin: true }
+    json: { principal_id: 'ak:did_core:web:operator.example', state: 'active', devices: [], server_administrator_enabled: true }
   }));
   await page.route('**/_coland/admin/capabilities*', async route => {
     const url = new URL(route.request().url()); requests.push(url);

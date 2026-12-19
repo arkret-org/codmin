@@ -3,7 +3,7 @@
 Builds use the registry versions of Glory and Sapid pinned by Cargo.lock.
 The application is a WASM library with a small static loading host in `web/`.
 `python scripts/build-web.py --release` runs Cargo and the matching
-wasm-bindgen 0.2.129 CLI, then stages the browser bundle in Cargo's reported
+wasm-bindgen CLI version from Cargo.lock, then stages the browser bundle in Cargo's reported
 `target_directory/web`. Windows defaults and tool checks keep build outputs,
 Cargo caches, compiler temporaries and tool binaries on D:.
 

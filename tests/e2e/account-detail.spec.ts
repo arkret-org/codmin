@@ -196,7 +196,7 @@ test('changing administrator or login generation retires descriptions and rechec
   let operator = layoutIds.actor;
   let granted = true;
   await page.route('**/_coland/admin/viewer', route => route.fulfill({ json: {
-    principal_id: operator, state: 'active', devices: [], is_server_admin: granted,
+    principal_id: operator, state: 'active', devices: [], server_administrator_enabled: granted,
   } }));
   const changeSession = async (key: string, value: string) => {
     await Promise.all([

@@ -272,6 +272,7 @@ h3 {
 }
 
 .sapid-shell-header {
+    min-height: 56px !important;
     grid-column: 2;
     grid-row: 1;
     display: flex !important;
