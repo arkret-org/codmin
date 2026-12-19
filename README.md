@@ -107,10 +107,7 @@ web_dir=$(cargo metadata --no-deps --format-version 1 | python -c 'import json,s
 node scripts/serve-spa.mjs "$web_dir/web" 4173
 ```
 
-The UI uses local path dependencies at `../../glory-rs/glory/crates/glory` and
-`../../glory-rs/sapid`, resolving to `D:/Works/glory-rs` in this workspace.
-Keep those sibling checkouts present. CI prepares them through
-`.ci/checkout-ui-dependencies.sh`. The build uses Cargo and wasm-bindgen.
+The UI uses the registry versions of Glory and Sapid pinned by Cargo.lock. The build uses Cargo and wasm-bindgen.
 
 The build script inherits the current Cargo and temporary-file settings and emits the bundle under Cargo's reported target directory in web/. Set WASM_BINDGEN to a CLI matching Cargo.lock when it is not on PATH. Use --out-dir dist for an explicit deployment directory.
 

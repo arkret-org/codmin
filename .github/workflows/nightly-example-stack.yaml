@@ -73,10 +73,6 @@ jobs:
           CI_REPO_TOKEN: ${{ secrets.CI_REPO_TOKEN || github.token }}
         run: bash ../codmin/.ci/checkout-build-dependencies.sh
 
-      - name: Check out Glory and Sapid
-        working-directory: codmin
-        run: bash .ci/checkout-ui-dependencies.sh
-
       - name: Check out floria
         uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4
         with:

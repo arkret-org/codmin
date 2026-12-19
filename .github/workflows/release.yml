@@ -104,9 +104,6 @@ jobs:
           ref: ${{ github.ref_type == 'tag' && '05f25d778e9bf90afde4240da9aa2179ec8e0fff' || 'main' }}
           token: ${{ secrets.CI_REPO_TOKEN || github.token }}
 
-      - name: Check out Glory and Sapid
-        run: bash .ci/checkout-ui-dependencies.sh
-
       - name: Install Rust toolchain
         uses: dtolnay/rust-toolchain@fa04a1451ff1842e2626ccb99004d0195b455a88 # master
         with:

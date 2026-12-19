@@ -1,10 +1,6 @@
 # Glory and Sapid frontend
 
-Codmin's browser application uses the local Glory semantic UI and Sapid widgets:
-
-- Glory: `../../glory-rs/glory/crates/glory`.
-- Sapid: `../../glory-rs/sapid`.
-
+Builds use the registry versions of Glory and Sapid pinned by Cargo.lock.
 The application is a WASM library with a small static loading host in `web/`.
 `python scripts/build-web.py --release` runs Cargo and the matching
 wasm-bindgen 0.2.129 CLI, then stages the browser bundle in Cargo's reported
@@ -49,13 +45,8 @@ builds and a real service-stack integration run were not performed.
 
 ## CI and deployment
 
-CI prepares the same relative dependency layout through
-`.ci/checkout-ui-dependencies.sh`. Fresh checkouts pin Glory
-`b660dea9fc182270d2eb13bbf00a08b4dab1a49b` and Sapid
-`fd64d78edf9f91f9dc63bfa2be6e59ec1f739a58`. Existing local checkouts are preserved.
-Local validation used the current D:/Works/glory-rs sources; source fingerprints
-and logs are under D:/BuildCache/codmin-glory/logs. Local Glory contains subsequent
-rendering work, so local acceptance is distinct from a fresh CI execution.
+Builds use the registry versions of Glory and Sapid pinned by Cargo.lock.
+
 
 Docker uses Glory/Sapid named build contexts and the same build script.
 The nginx runtime configuration and reverse-proxy contract remain in place.

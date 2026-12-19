@@ -82,9 +82,7 @@ def main():
                     copy(path, stage / path.name)
         repositories = {}
         # Include sibling path dependencies and the adjacent Savfox workspace.
-        for directory in [root, *root.parent.iterdir(), root.parent.parent / 'savfox-ai' / 'savfox',
-                          root.parent.parent / 'glory-rs' / 'glory',
-                          root.parent.parent / 'glory-rs' / 'sapid']:
+        for directory in [root, *root.parent.iterdir(), root.parent.parent / 'savfox-ai' / 'savfox']:
             if (directory / '.git').exists():
                 repositories[directory.name] = run('git', '-C', str(directory), 'rev-parse', 'HEAD')
         provenance = {'repository': project, 'ref': os.environ.get('GITHUB_REF'),

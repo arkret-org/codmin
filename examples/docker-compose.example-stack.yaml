@@ -174,11 +174,6 @@ services:
       dockerfile: codmin/Dockerfile
       additional_contexts:
         savfox: ../../../savfox-ai/savfox
-        glory: ../../../glory-rs/glory
-        sapid: ../../../glory-rs/sapid
-        apace: ../../../glory-rs/apace
-        takia: ../../../glory-rs/takia
-        wingy: ../../../glory-rs/wingy
     container_name: arkret-example-codmin
     depends_on:
       coauth:

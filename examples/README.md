@@ -22,9 +22,7 @@ for the full mapping.
 ### Repository layout assumption
 
 The compose file references sibling repos via relative build contexts.
-Codmin additionally uses the adjacent `glory-rs/glory` and `glory-rs/sapid`
-repositories as named build contexts. `.ci/checkout-ui-dependencies.sh` pins
-published UI revisions on a fresh checkout and preserves existing local sources.
+
 
 Coauth + codmin both use an **umbrella build context** (`../..` →
 `arkret/`) so the workspace `Cargo.toml` path-deps
@@ -95,7 +93,6 @@ cargo build --release --bin coland
 cargo build --release --bin floria
 
 # codmin — Glory/Sapid WASM SPA
-bash .ci/checkout-ui-dependencies.sh
 cargo install wasm-bindgen-cli --version 0.2.129 --locked
 python scripts/build-web.py --release --out-dir dist
 # The static bundle is written to dist/.

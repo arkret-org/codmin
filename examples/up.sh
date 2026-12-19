@@ -79,10 +79,6 @@ if [[ ! -f "${UMBRELLA_DIR}/../savfox-ai/savfox/Cargo.toml" ]]; then
 fi
 
 if (( NO_BUILD == 0 )); then
-    bash "${EXAMPLES_DIR}/../.ci/checkout-ui-dependencies.sh"
-fi
-
-if (( NO_BUILD == 0 )); then
     echo "[example-stack/up] building coauth image first (needed for config gen)"
     docker compose -f "${COMPOSE_FILE}" build coauth || {
         echo "[example-stack/up] coauth build failed" >&2

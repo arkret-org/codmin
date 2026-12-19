@@ -172,10 +172,6 @@ jobs:
           CI_REPO_TOKEN: ${{ secrets.GITHUB_COM_TOKEN }}
         run: bash .ci/checkout-build-dependencies.sh
 
-      - name: Check out Glory and Sapid
-        working-directory: codmin
-        run: bash .ci/checkout-ui-dependencies.sh
-
       - name: Set up Docker Buildx
         uses: docker/setup-buildx-action@e468171a9de216ec08956ac3ada2f0791b6bd435 # v3.11.1
 
@@ -236,8 +232,6 @@ jobs:
             --platform linux/arm64 \
             --pull \
             --build-context savfox=../savfox-ai/savfox \
-            --build-context glory=../glory-rs/glory \
-            --build-context sapid=../glory-rs/sapid \
             "${tag_args[@]}" \
             -f codmin/Dockerfile \
             .
