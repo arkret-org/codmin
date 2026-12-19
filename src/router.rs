@@ -213,10 +213,7 @@ pub fn app(_scope: &Scope, theme: sapid::Theme) -> impl Widget + use<> {
         }
         _ => {
             let live = scope.cage(true);
-            crate::browser::session_sync(
-                scope,
-                (route.page == Page::CoauthAccountShow).then_some(live),
-            )?;
+            crate::browser::session_sync(scope, live)?;
             authenticated(scope, theme.clone(), route.clone(), live).show_in(scope)
         }
     })

@@ -27,25 +27,16 @@ pub async fn get_server_status() -> Result<AdminServerStatus, HttpError> {
     api_client(SERVER_STATUS_PATH, "GET", NO_BODY).await
 }
 
-/// T8.3 — `/health` envelope deserialized for the hardening dashboard.
-/// Each service exposes a `hardening` block (see `HardeningStatus`).
-#[derive(Debug, Clone, serde::Deserialize, Default)]
-pub struct HealthEnvelope {
-    pub hardening: Option<HardeningStatus>,
+pub async fn get_coland_health() -> Result<HardeningStatus, HttpError> {
+    #[derive(serde::Deserialize)]
+    struct StationHealth {
+        hardening: HardeningStatus,
+    }
+    let report: StationHealth =
+        api_client("/_codmin/upstreams/coland/health", "GET", NO_BODY).await?;
+    Ok(report.hardening)
 }
 
-/// T8.3 — fetch station (coland) `/health` for the hardening
-/// dashboard. Returns the parsed envelope including the `hardening`
-/// block; older coland builds without the field still parse cleanly
-/// (Option::None).
-pub async fn get_coland_health() -> Result<HealthEnvelope, HttpError> {
-    api_client("/health", "GET", NO_BODY).await
-}
-
-/// T8.3 — fetch coauth `/health` against the configured upstream URL.
-pub async fn get_coauth_health() -> Result<HealthEnvelope, HttpError> {
-    let url = crate::utils::net::session::coauth_public_url()
-        .map(|base| format!("{}/health", base.trim_end_matches('/')))
-        .ok_or_else(|| HttpError::message("Account Authority URL is required"))?;
-    api_client(&url, "GET", NO_BODY).await
+pub async fn get_coauth_health() -> Result<coauth_admin_types::health::AuthorityHealth, HttpError> {
+    api_client("/_codmin/upstreams/coauth/health", "GET", NO_BODY).await
 }

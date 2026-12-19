@@ -1,19 +1,33 @@
 use glory::prelude::*;
 
 use super::server_status::status_badge;
-use crate::api::server::{self, HealthEnvelope};
+use crate::api::server;
 use crate::components::ui::{self, Resource, View};
 use crate::types::api::HardeningStatus;
 use crate::utils::i18n::t;
+use coauth_admin_types::health::{AuthorityHealth, Readiness};
+
+#[derive(Clone)]
+enum ServiceHealth {
+    Station(HardeningStatus),
+    Authority(AuthorityHealth),
+    NotConfigured,
+}
 
 pub fn page(scope: &Scope, theme: sapid::Theme) -> impl Widget + use<> {
-    let coland = ui::resource(scope, || async { server::get_coland_health().await });
+    let coland = ui::resource(scope, || async {
+        server::get_coland_health()
+            .await
+            .map(ServiceHealth::Station)
+    });
     let configured = crate::utils::net::session::has_coauth();
     let coauth = ui::resource(scope, move || async move {
         if configured {
-            server::get_coauth_health().await
+            server::get_coauth_health()
+                .await
+                .map(ServiceHealth::Authority)
         } else {
-            Ok(HealthEnvelope::default())
+            Ok(ServiceHealth::NotConfigured)
         }
     });
     let aggregate = scope.cage((0u32, 0u32, false));
@@ -22,15 +36,21 @@ pub fn page(scope: &Scope, theme: sapid::Theme) -> impl Widget + use<> {
         let mut score = 0;
         let mut max = 0;
         let mut warning = false;
-        for state in [station_data.get(), auth_data.get()]
-            .into_iter()
-            .flatten()
-            .flatten()
-        {
-            if let Some(state) = state.hardening {
-                score += state.checklist_score;
-                max += state.checklist_max;
-                warning |= !state.warnings.is_empty();
+        for result in [station_data.get(), auth_data.get()] {
+            match result {
+                Some(Ok(ServiceHealth::Station(state))) => {
+                    score += state.checklist_score;
+                    max += state.checklist_max;
+                    warning |= !state.warnings.is_empty();
+                }
+                Some(Ok(ServiceHealth::Authority(state))) => {
+                    score += u32::from(state.station_trust == Readiness::Ready)
+                        + u32::from(state.pq_hybrid_tls == Readiness::Ready);
+                    max += 2;
+                    warning |= !state.ok;
+                }
+                Some(Ok(ServiceHealth::NotConfigured)) => {}
+                _ => warning = true,
             }
         }
         aggregate.revise(|value| *value = (score, max, warning));
@@ -167,7 +187,6 @@ pub fn page(scope: &Scope, theme: sapid::Theme) -> impl Widget + use<> {
                         "coland",
                         "hardening.svc_coland",
                         "hardening.svc_coland_desc",
-                        true,
                     ),
                     service_card(
                         theme,
@@ -175,92 +194,109 @@ pub fn page(scope: &Scope, theme: sapid::Theme) -> impl Widget + use<> {
                         "coauth",
                         "hardening.svc_coauth",
                         "hardening.svc_coauth_desc",
-                        configured,
                     ),
                 )),
         ))
 }
 fn service_card(
     theme: sapid::Theme,
-    source: Resource<HealthEnvelope>,
+    source: Resource<ServiceHealth>,
     slug: &'static str,
     label: &'static str,
     description: &'static str,
-    configured: bool,
 ) -> View {
     let retry = source.clone();
     ui::reactive(source.data, move |_, result| {
-        let (badge, body): (View, View) = if !configured {
-            (
+        let (badge, body): (View, View) = match result {
+            Some(Ok(ServiceHealth::NotConfigured)) => (
                 Box::new(
                     sapid::badge()
                         .theme(theme.clone())
                         .content(t("hardening.not_configured")),
                 ),
                 Box::new(text().content(t("hardening.coauth_not_configured"))),
-            )
-        } else {
-            match result {
-                None => (
-                    Box::new(
-                        sapid::badge()
-                            .theme(theme.clone())
-                            .content(t("common.loading")),
-                    ),
-                    Box::new(text().content(t("common.loading"))),
+            ),
+            None => (
+                Box::new(
+                    sapid::badge()
+                        .theme(theme.clone())
+                        .content(t("common.loading")),
                 ),
-                Some(Err(error)) => {
-                    let retry = retry.clone();
-                    (
-                        status_badge(theme.clone(), t("hardening.unreachable"), false),
-                        Box::new(
-                            col()
-                                .style(
-                                    Style::new()
-                                        .display(Display::Flex)
-                                        .flex_direction(FlexDirection::Column)
-                                        .gap(12.0),
-                                )
-                                .fill((
-                                    sapid::alert(format!("health-error-{slug}"))
-                                        .theme(theme.clone())
-                                        .severity(sapid::AlertSeverity::Danger)
-                                        .title(t("hardening.fetch_failed"))
-                                        .content(error.message),
-                                    sapid::button()
-                                        .theme(theme.clone())
-                                        .label(t("common.retry"))
-                                        .on_press(move || retry.reload()),
-                                )),
-                        ),
-                    )
-                }
-                Some(Ok(health)) => match health.hardening {
-                    None => (
-                        Box::new(
-                            sapid::badge()
-                                .theme(theme.clone())
-                                .content(t("hardening.no_data")),
-                        ),
-                        Box::new(text().content(t("hardening.no_hardening_block"))),
-                    ),
-                    Some(state) => {
-                        let ok = state.warnings.is_empty();
-                        let caption = if ok {
-                            t("hardening.ok")
-                        } else {
-                            format!(
-                                "{} {}",
-                                state.warnings.len(),
-                                t("hardening.warnings_suffix")
+                Box::new(text().content(t("common.loading"))),
+            ),
+            Some(Err(error)) => {
+                let retry = retry.clone();
+                (
+                    status_badge(theme.clone(), t("hardening.unreachable"), false),
+                    Box::new(
+                        col()
+                            .style(
+                                Style::new()
+                                    .display(Display::Flex)
+                                    .flex_direction(FlexDirection::Column)
+                                    .gap(12.0),
                             )
-                        };
-                        (
-                            status_badge(theme.clone(), caption, ok),
-                            checklist(theme.clone(), slug, state),
-                        )
-                    }
-                },
+                            .fill((
+                                sapid::alert(format!("health-error-{slug}"))
+                                    .theme(theme.clone())
+                                    .severity(sapid::AlertSeverity::Danger)
+                                    .title(t("hardening.fetch_failed"))
+                                    .content(error.message),
+                                sapid::button()
+                                    .theme(theme.clone())
+                                    .label(t("common.retry"))
+                                    .on_press(move || retry.reload()),
+                            )),
+                    ),
+                )
+            }
+            Some(Ok(ServiceHealth::Authority(state))) => {
+                let trust = state.station_trust == Readiness::Ready;
+                let tls = state.pq_hybrid_tls == Readiness::Ready;
+                let ok = state.ok && trust && tls;
+                let caption = if ok {
+                    t("hardening.ok")
+                } else {
+                    t("hardening.waiting")
+                };
+                let check = |name: &str, ready| {
+                    status_badge(
+                        theme.clone(),
+                        format!(
+                            "{} · {}",
+                            t(name),
+                            t(if ready {
+                                "hardening.ok"
+                            } else {
+                                "hardening.waiting"
+                            })
+                        ),
+                        ready,
+                    )
+                };
+                (
+                    status_badge(theme.clone(), caption, ok),
+                    Box::new(col().fill((
+                        check("hardening.station_trust", trust),
+                        check("hardening.check_pq_hybrid_tls", tls),
+                    ))),
+                )
+            }
+            Some(Ok(ServiceHealth::Station(state))) => {
+                let ok = state.warnings.is_empty();
+                let caption = if ok {
+                    t("hardening.ok")
+                } else {
+                    format!(
+                        "{} {}",
+                        state.warnings.len(),
+                        t("hardening.warnings_suffix")
+                    )
+                };
+                (
+                    status_badge(theme.clone(), caption, ok),
+                    checklist(theme.clone(), slug, state),
+                )
             }
         };
         Box::new(
@@ -385,7 +421,7 @@ fn checklist(theme: sapid::Theme, slug: &str, state: HardeningStatus) -> View {
                         .map(|(key, ok)| {
                             status_badge(
                                 theme.clone(),
-                                format!("{} {}", if ok { "✓" } else { "✗" }, t(key)),
+                                format!("{} {}", if ok { "âœ“" } else { "âœ—" }, t(key)),
                                 ok,
                             )
                         })

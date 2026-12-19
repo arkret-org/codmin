@@ -34,14 +34,15 @@ CSP header and the routing table below.
 | --- | --- | --- |
 | `/` (SPA fall-through) | codmin nginx | Serves `index.html`; SPA router takes over. |
 | `/healthz` | codmin nginx | Static liveness probe — serves `index.html` so missing bundle returns 503. |
-| `/healthz/deep` | codmin nginx → `${COLAND_URL}/health` | Readiness probe; returns 503 if coland is unreachable within 2s. |
+| `/healthz/deep` | codmin nginx → `${COLAND_URL}/readyz` | Readiness probe; returns 503 if coland is unreachable within 2s. |
+| `/_codmin/upstreams/coauth/health` | `${COAUTH_URL}/health` | Authority status, or 503 when unconfigured. |
 | `/config.json` | codmin nginx | Runtime config rendered at boot from env. |
 | `/_arkret/self/events/` | `${COLAND_URL}` | Event ingestion. |
 | `/_arkret/self/sync/` | `${COLAND_URL}` | Sync long-poll. |
 | `/_arkret/find/directory/` | `${COLAND_URL}` | Directory queries. |
 | `/_arkret/` (other trust circles) | `${COLAND_URL}` | Remaining self/root/find/peer/open/edge surface. |
 | coauth `/_coauth/admin/*` resource roots (accounts, claims, oauth-sessions, personal-sessions, upstream-oauth-*, user-registration-tokens, connector-health, notification-*, audit-feed, bridge) | `${COAUTH_URL}` | coauth admin endpoints (RBAC enforced server-side); longest-prefix match wins over coland. |
-| `/_coland/` and `/health` | `${COLAND_URL}` | Station administration, self policies, root identity recovery policies and health. |
+| `/_coland/` and `/_codmin/upstreams/coland/health` | `${COLAND_URL}` | Station administration, self policies, root identity recovery policies and health. |
 | `/auth/` and `/_arkret/gate/` | `${COAUTH_URL}` | Token + session endpoints. |
 | `/authorize`, `/oauth/`, `/.well-known/` | `${COAUTH_URL}` | OAuth2 PKCE strand + discovery. |
 | `*.wasm`, `*.js`, `*.css`, images | codmin nginx (`Cache-Control: public, immutable`) | Bundle assets. |
@@ -52,6 +53,8 @@ separate nginx in front of all three, with codmin keeping its own
 SPA-only fall-through. Inline proxy entries in `docker-entrypoint.sh`
 are intentionally minimal: only coland + coauth are first-class
 upstreams.
+
+Supply HTTP(S) origins without credentials, paths, query strings or fragments. The proxy resolves service names through the container DNS servers at request time. Use a readable absolute CA path containing letters, digits, underscores, dots, slashes or hyphens.
 
 ## Local Container Run
 
@@ -151,7 +154,7 @@ For region-loss scenarios:
    DID, not a region; existing operator capability rows survive the
    failover. No re-grant cycle is required.
 4. **Verification** — load `/healthz/deep` (browser-side it returns 200
-   only when `${COLAND_URL}/health` is reachable within 2s) and walk
+   only when `${COLAND_URL}/readyz` is reachable within 2s) and walk
    the operator smoke-test in `docs/admin-onboarding.md`.
 
 Recovery time objective (RTO) is bounded by the slowest upstream

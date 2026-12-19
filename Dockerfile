@@ -71,7 +71,7 @@ RUN --network=default \
 FROM nginx:alpine AS runtime
 
 # Apply available security fixes to packages inherited from the base image.
-RUN apk upgrade --no-cache
+RUN apk upgrade --no-cache && apk add --no-cache jq
 
 COPY --from=builder /workspace/dist /usr/share/nginx/html
 COPY --chmod=755 codmin/docker-entrypoint.sh /docker-entrypoint.sh

@@ -76,17 +76,15 @@ fn dashboard_content(theme: sapid::Theme, data: DashboardData) -> View {
         .unwrap_or_else(|| "—".into());
     let avg = crate::utils::net::perf::average_latency();
     let mut children: Vec<View> = vec![];
-    for error in [
-        data.stats.as_ref().err(),
-        data.info.as_ref().err(),
-        data.describe.as_ref().err(),
-        data.status.as_ref().err(),
-    ]
-    .into_iter()
-    .flatten()
-    {
+    for (id, error) in [
+        ("dashboard-stats-error", data.stats.as_ref().err()),
+        ("dashboard-info-error", data.info.as_ref().err()),
+        ("dashboard-describe-error", data.describe.as_ref().err()),
+        ("dashboard-status-error", data.status.as_ref().err()),
+    ] {
+        let Some(error) = error else { continue };
         children.push(Box::new(
-            sapid::alert("dashboard-error")
+            sapid::alert(id)
                 .theme(theme.clone())
                 .severity(sapid::AlertSeverity::Danger)
                 .content(error.message.clone()),

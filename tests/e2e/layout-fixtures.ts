@@ -239,7 +239,7 @@ export async function setupLayout(page: Page, { dark = false, language = 'en', d
     const url = new URL(route.request().url());
     const path = decodeURIComponent(url.pathname);
     const method = route.request().method();
-    if (path.startsWith('/_') || path === '/config.json' || path === '/health') requests.push(`${method} ${url.pathname}${url.search}`);
+    if (path.startsWith('/_') || path === '/config.json') requests.push(`${method} ${url.pathname}${url.search}`);
     const reply = (json: unknown) => route.fulfill({ json });
     if (path === '/config.json') return reply({ coauth_public_url: url.origin, oauth_client_id: '01GFWR28C4KNE04WG3HKXB7C9R' });
     if (path === '/_coland/admin/viewer') return reply({ principal_id: layoutIds.actor, state: 'active', devices: [], is_server_admin: true });
@@ -384,7 +384,8 @@ export async function setupLayout(page: Page, { dark = false, language = 'en', d
       { service_id: 'ak:did_core:web:partner.example', service_kind: 'station', known: true, method_history_head: 'route-history-2', version_id: 'route-v1', cache_expires_at: recent, quarantined: true },
     ], next_cursor: null, has_more: false });
     if (path.startsWith('/_coland/admin/service-routes/')) return reply({ service_id: layoutIds.station, service_kind: 'station', known: true, method_state: { did: 'did:web:station.example', method_history_head: 'route-history-1', version_id: 'route-v1', verified_at: recent }, current_route: { did: 'did:web:station.example', method_history_head: 'route-history-1', version_id: 'route-v1', base_url: 'https://station.example', verified_at: recent }, cache: { verified_at: recent, cache_expires_at: expires, routable_at_observed_at: true }, quarantine: [], quarantine_truncated: false, observed_at: recent, authority: 'verified_method_state' });
-    if (path === '/health') return reply({ hardening: { development_mode: false, tls_enabled: true, pq_hybrid_tls_required_group: 'X25519MLKEM768', pq_hybrid_tls_probe_artifact: 'layout-fixture', pq_hybrid_tls_probe_verified: true, csp_header_configured: true, cors_strict: true, secret_manager_in_use: true, log_redaction_enabled: true, admin_auth_mode: 'oidc', rate_limit_enabled: true, provider_credential_rotation: 'automated', checklist_score: 10, checklist_max: 10, warnings: [] } });
+    if (path === '/_codmin/upstreams/coauth/health') return reply({ ok: true, service: 'coauth', component_role: 'station_account_authority', owning_station: 'example.org', station_trust: 'ready', pq_hybrid_tls: 'ready', reason: null });
+    if (path === '/_codmin/upstreams/coland/health') return reply({ hardening: { development_mode: false, tls_enabled: true, pq_hybrid_tls_required_group: 'X25519MLKEM768', pq_hybrid_tls_probe_artifact: 'layout-fixture', pq_hybrid_tls_probe_verified: true, csp_header_configured: true, cors_strict: true, secret_manager_in_use: true, log_redaction_enabled: true, admin_auth_mode: 'oidc', rate_limit_enabled: true, provider_credential_rotation: 'automated', checklist_score: 10, checklist_max: 10, warnings: [] } });
     if (path.startsWith('/_')) {
       missing.push(`${method} ${path}`);
       errors.push(`Layout fixture missing: ${method} ${path}`);
