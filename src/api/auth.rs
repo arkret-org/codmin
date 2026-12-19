@@ -375,7 +375,7 @@ pub async fn handle_oauth_callback(code: &str, state: Option<&str>) -> Result<()
     }
 
     let viewer = crate::api::viewer::get_viewer().await?;
-    if !viewer.is_server_admin {
+    if !has_admin_access(viewer.is_server_admin) {
         return Err(make_err(crate::utils::i18n::t("auth.admin_required")));
     }
     storage::set_item("user_id", viewer.principal_id.as_str());
@@ -491,13 +491,17 @@ pub async fn refresh_oauth_token() -> bool {
     true
 }
 
+fn has_admin_access(server_admin: Option<bool>) -> bool {
+    server_admin == Some(true)
+}
+
 pub async fn verify_admin() -> Result<bool, HttpError> {
     if !is_authenticated() {
         return Err(make_err("Not authenticated".into()));
     }
 
     let viewer = crate::api::viewer::get_viewer().await?;
-    Ok(viewer.is_server_admin)
+    Ok(has_admin_access(viewer.is_server_admin))
 }
 
 fn persist_token_expiry(expires_in: Option<u64>) {
@@ -678,6 +682,13 @@ pub fn is_authenticated() -> bool {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn only_explicit_server_admin_grants_access() {
+        assert!(!super::has_admin_access(None));
+        assert!(!super::has_admin_access(Some(false)));
+        assert!(super::has_admin_access(Some(true)));
+    }
+
     use super::{
         LogoutReport, LogoutStepStatus, SESSION_ACTIVE_KEY, TextResponse, build_oauth_scope,
         classify_cookie_logout, classify_oauth_revoke, classify_principal_logout,
