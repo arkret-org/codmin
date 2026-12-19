@@ -7,6 +7,9 @@ const path = require('node:path');
 const { chromium } = require('playwright');
 assert.ok(process.argv[2], 'pass the static web directory reported by scripts/build-web.py');
 const assets = path.resolve(process.argv[2]);
+const flows = ['config', 'exchange', 'refresh'];
+const selectedFlow = process.env.CODMIN_DEADLINE_FLOW;
+assert.ok(!selectedFlow || flows.includes(selectedFlow), 'unknown CODMIN_DEADLINE_FLOW');
 let active;
 let origin;
 const server = http.createServer(async (req, res) => {
@@ -44,7 +47,7 @@ const server = http.createServer(async (req, res) => {
   origin = `http://127.0.0.1:${server.address().port}`;
   const browser = await chromium.launch({ headless: true, executablePath: process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH });
   try {
-    for (const flow of ['config', 'exchange', 'refresh']) {
+    for (const flow of selectedFlow ? [selectedFlow] : flows) {
       const endpoint = flow === 'config' ? '/config.json' : '/oauth/token';
       for (const body of [false, true]) {
         active = { endpoint, body, requests: 0, aborted: 0, started: null, recovered: false };
