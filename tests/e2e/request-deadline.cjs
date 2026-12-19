@@ -66,7 +66,9 @@ const server = http.createServer(async (req, res) => {
             sessionStorage.setItem('oauth_state', 'test-state');
           });
           await page.goto(origin + '/oauth/callback?code=test-code&state=test-state');
-          await page.waitForURL(url => url.pathname === '/login', { timeout: 23_000 });
+          await page.getByRole('status').waitFor({ timeout: 23_000 });
+          assert.equal(new URL(page.url()).pathname, '/oauth/callback');
+          assert.equal(await page.getByRole('link', { name: /sign in/i }).getAttribute('href'), '/login');
         } else {
           await page.goto(origin + '/login');
           await page.getByText(/Failed to (fetch|parse) \/config.json/).waitFor({ timeout: 12_000 });
@@ -79,6 +81,10 @@ const server = http.createServer(async (req, res) => {
         await Promise.race([active.closed, new Promise((_, reject) => setTimeout(() => reject(new Error('fetch remained open after timeout')), 1000))]);
         assert.ok(active.aborted > 0, 'underlying fetch was aborted');
         active.recovered = true;
+        if (flow === 'exchange') {
+          await page.getByRole('link', { name: /sign in/i }).click();
+          await page.waitForURL(url => url.pathname === '/login');
+        }
         if (flow === 'refresh') {
           await page.evaluate(() => localStorage.clear());
           await page.goto(origin + '/login');

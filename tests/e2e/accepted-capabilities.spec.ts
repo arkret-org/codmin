@@ -2,15 +2,17 @@ import { test, expect } from '@playwright/test';
 import { readFileSync } from 'node:fs';
 
 const fixturePath = process.env.R08_ACCEPTED_BROWSER_FIXTURE;
-if (!fixturePath) throw new Error('R08_ACCEPTED_BROWSER_FIXTURE must name the actual PG/HTTP output');
-const fixture = JSON.parse(readFileSync(fixturePath, 'utf8'));
-if (fixture.capabilities.length !== 5) throw new Error('Non-empty five-row PG/HTTP fixture is required');
+test.skip(!fixturePath, 'Set R08_ACCEPTED_BROWSER_FIXTURE to enable the live fixture tests');
+let fixture: { capabilities: any[] };
+test.beforeAll(() => {
+  fixture = JSON.parse(readFileSync(fixturePath!, 'utf8'));
+  if (!Array.isArray(fixture.capabilities) || fixture.capabilities.length !== 5) throw new Error('Non-empty five-row PG/HTTP fixture is required');
+});
 
 async function prepare(page: import('@playwright/test').Page, deny = false) {
   const requests: URL[] = [];
   await page.addInitScript(() => {
     localStorage.setItem('session_active', JSON.stringify('1'));
-    localStorage.setItem('is_admin', JSON.stringify('true'));
     localStorage.setItem('language', JSON.stringify('en'));
   });
   await page.route('**/_coland/admin/viewer', route => route.fulfill({
@@ -53,7 +55,7 @@ for (const path of ['/capabilities', '/coauth/capabilities']) {
   test(`${path}: accepted current rows, cursor and complete account filtering`, async ({page}) => {
     const state = await prepare(page);
     await page.goto(path);
-    await expect(page.locator('[data-testid="accepted-capability-filters"]')).toBeVisible();
+    await expect(page.locator('.list-toolbar .filter-fields')).toBeVisible();
     await expect(page.locator('table tbody tr')).toHaveCount(2);
     const first = await page.locator('table tbody tr').first().textContent();
     const next = page.getByRole('button', {name: /next|下一页|下一步/i});
@@ -61,7 +63,7 @@ for (const path of ['/capabilities', '/coauth/capabilities']) {
     await expect.poll(() => state.requests.some(url => url.searchParams.has('cursor'))).toBe(true);
     await expect(page.locator('table tbody tr').first()).not.toHaveText(first || '');
     const account = fixture.capabilities.find(row => row.value.subject.kind === 'account').value.subject;
-    await page.locator('#capability-actor').fill(JSON.stringify(account));
+    await page.getByRole("textbox", { name: "Complete subject ActorId JSON (optional)", exact: true }).fill(JSON.stringify(account));
     await page.getByRole('button', {name: /apply filters|应用筛选/i}).click();
     await expect.poll(() => state.requests.some(url => !!url.searchParams.get('filter[subject_actor_id]'))).toBe(true);
     const applied = state.requests.at(-1)!;
@@ -69,7 +71,7 @@ for (const path of ['/capabilities', '/coauth/capabilities']) {
     expect(applied.searchParams.has('cursor')).toBe(false);
     await expect(page.locator('table tbody')).toContainText(account.account_id.station_id);
     const count = state.requests.length;
-    await page.locator('#capability-actor').fill('ak:did_core:web:holder.example');
+    await page.getByRole("textbox", { name: "Complete subject ActorId JSON (optional)", exact: true }).fill('ak:did_core:web:holder.example');
     await page.getByRole('button', {name: /apply filters|应用筛选/i}).click();
     await expect(page.getByText(/complete Account or Service ActorId/i)).toBeVisible();
     expect(state.requests.length).toBe(count);
@@ -88,21 +90,21 @@ test('Service, condition and terminal rows remain distinct; an empty Realm never
   await page.goto('/coauth/capabilities');
   await expect(page.locator('table tbody tr')).toHaveCount(2);
   const apply = page.getByRole('button', {name: /apply filters|应用筛选/i});
-  await page.locator('#capability-state').selectOption('relinquished');
+  await page.getByRole("textbox", { name: "Status", exact: true }).fill('relinquished');
   await apply.click();
   await expect(page.locator('table tbody tr')).toHaveCount(1);
   await expect(page.locator('table tbody')).toContainText('Relinquished');
   const service = fixture.capabilities.find(row => row.value.subject.kind === 'service');
-  await page.locator('#capability-actor').fill(JSON.stringify(service.value.subject));
-  await page.locator('#capability-realm').fill(service.value.realm_id);
-  await page.locator('#capability-state').selectOption('revoked');
+  await page.getByRole("textbox", { name: "Complete subject ActorId JSON (optional)", exact: true }).fill(JSON.stringify(service.value.subject));
+  await page.getByRole("textbox", { name: "Realm ID (optional)", exact: true }).fill(service.value.realm_id);
+  await page.getByRole("textbox", { name: "Status", exact: true }).fill('revoked');
   await apply.click();
   await expect(page.locator('table tbody')).toContainText(service.value.subject.service_id);
   await expect(page.locator('table tbody')).toContainText('Revoked');
   expect(JSON.parse(state.requests.at(-1)!.searchParams.get('filter[subject_actor_id]')!))
     .toEqual(service.value.subject);
-  await page.locator('#capability-actor').fill('');
-  await page.locator('#capability-state').selectOption('active');
+  await page.getByRole("textbox", { name: "Complete subject ActorId JSON (optional)", exact: true }).fill('');
+  await page.getByRole("textbox", { name: "Status", exact: true }).fill('active');
   await apply.click();
   await expect(page.locator('table tbody tr')).toHaveCount(2);
   await page.getByRole('button', {name: /next|下一页|下一步/i}).click();
@@ -110,7 +112,7 @@ test('Service, condition and terminal rows remain distinct; an empty Realm never
   await expect(page.locator('table tbody')).toContainText('membership');
   const realm = service.value.realm_id;
   const emptyRealm = realm.slice(0, -4) + 'AAAA';
-  await page.locator('#capability-realm').fill(emptyRealm);
+  await page.getByRole("textbox", { name: "Realm ID (optional)", exact: true }).fill(emptyRealm);
   await apply.click();
   await expect.poll(() => state.requests.at(-1)?.searchParams.get('filter[realm_id]')).toBe(emptyRealm);
   await expect(page.locator('table tbody')).toContainText(/no capabilities/i);

@@ -2,7 +2,7 @@ import AxeBuilder from '@axe-core/playwright';
 import { layoutIds, setupLayout } from './layout-fixtures';
 import { expect, test, Page, type Response } from '@playwright/test';
 
-test.use({ channel: 'msedge', trace: 'off' });
+test.use({ trace: 'off' });
 
 const accountId = '01JZ9PK6HKFY0MM7C0TMZ1X8N7';
 const deviceId = 'device-1234';

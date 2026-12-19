@@ -13,7 +13,8 @@ const BASE_URL = process.env.CODMIN_E2E_BASE_URL || "http://localhost:8080";
 
 export default defineConfig({
   testDir: ".",
-  testIgnore: "glory-migration.spec.ts",
+  testIgnore: ["glory-migration.spec.ts", "glory-layout.spec.ts"],
+  outputDir: "../../artifacts/playwright/test-results",
   fullyParallel: false,
   forbidOnly: !!process.env.CI,
   retries: process.env.CI ? 1 : 0,

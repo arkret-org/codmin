@@ -30,7 +30,7 @@ impl Language {
     pub fn from_code(s: &str) -> Option<Self> {
         match s {
             "en" => Some(Language::En),
-            "zh-CN" | "zh_CN" | "zh" => Some(Language::ZhCn),
+            "zh-CN" => Some(Language::ZhCn),
             _ => None,
         }
     }

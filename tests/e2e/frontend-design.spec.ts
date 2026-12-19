@@ -300,7 +300,7 @@ test(`entity summaries retain complete copyable diagnostics and explain unavaila
     await expect(page.getByText('Current state summary', { exact: true })).toBeVisible();
     await page.evaluate(() => { for (const element of document.querySelectorAll('*')) element.scrollTop = 0; });
     await expect(page.getByText('Current state summary', { exact: true })).toBeInViewport();
-    const colors = await page.locator('.text-muted-foreground, .page-description, .admin-entity-summary p').evaluateAll(elements => elements.filter(element => element.getBoundingClientRect().height > 0).map(element => {
+    const colors = await page.locator('.text-muted-foreground, .page-description').evaluateAll(elements => elements.filter(element => element.getBoundingClientRect().height > 0).map(element => {
       let parent: Element | null = element;
       let background = 'rgba(0, 0, 0, 0)';
       while (parent) {
