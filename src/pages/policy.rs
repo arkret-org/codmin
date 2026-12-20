@@ -23,20 +23,20 @@ pub fn page(scope: &Scope, theme: sapid::Theme) -> impl Widget + use<> {
             theme.clone(),
             "Apply policy filters",
             vec![
-                Field::new("Scope", ""),
-                Field::new("Subject reference", ""),
-                Field::new(t("policy.include_inactive"), "false").boolean(),
+                Field::new("scope", t("policy.scope"), ""),
+                Field::new("subject", t("policy.subject_reference"), ""),
+                Field::new("inactive", t("policy.include_inactive"), "false").boolean(),
             ],
             None,
             move |values| async move {
-                let include_inactive = values[2]
+                let include_inactive = values["inactive"]
                     .trim()
                     .parse::<bool>()
-                    .map_err(|_| HttpError::message("Include inactive must be true or false"))?;
+                    .map_err(|_| HttpError::message(t("policy.include_bool")))?;
                 filters.revise(|value| {
                     *value = crate::api::policy::PolicyListFilter {
-                        scope: values[0].clone(),
-                        subject_ref: values[1].clone(),
+                        scope: values["scope"].clone(),
+                        subject_ref: values["subject"].clone(),
                         include_inactive,
                     }
                 });
@@ -182,48 +182,61 @@ fn editor(
     let rule = |key: &str| rules.and_then(|value| value.get(key));
     let mut fields = vec![
         Field::new(
+            "kind",
             "Policy kind",
             field(|p| p.policy_kind.clone().unwrap_or_default(), ""),
         ),
         Field::new(
+            "scope",
             t("policy.scope"),
             field(|p| p.scope.clone().unwrap_or_default(), "*"),
         )
         .hint(t("policy.wildcard_help"))
         .wildcard_reference(),
         Field::new(
-            "Subject reference",
+            "subject",
+            t("policy.subject_reference"),
             field(|p| p.subject_ref.clone().unwrap_or_default(), "*"),
         )
         .hint(t("policy.subject_wildcard_help"))
         .wildcard_reference(),
         Field::new(
+            "enabled",
             t("policy.enabled"),
             field(|p| p.is_enabled.to_string(), "true"),
         )
         .boolean(),
         Field::new(
+            "effect",
             t("policy.effect_input"),
             rule("effect")
                 .and_then(serde_json::Value::as_str)
                 .unwrap_or(""),
         ),
         Field::new(
+            "actions",
             t("policy.actions_input"),
             rule("actions").map(ToString::to_string).unwrap_or_default(),
-        ),
+        )
+        .json_array(),
         Field::new(
+            "obligations",
             t("policy.obligations_input"),
             rule("obligations")
                 .map(ToString::to_string)
                 .unwrap_or_else(|| "[]".to_owned()),
-        ),
+        )
+        .json_array(),
     ];
     if initial.is_none() {
         fields.extend([
-            Field::new("Name", ""),
-            Field::new("Description", ""),
-            Field::new(t("policy.priority"), "0").integer(i32::MIN.into(), i32::MAX.into(), false),
+            Field::new("name", t("policy.name_input"), ""),
+            Field::new("description", t("policy.description_input"), ""),
+            Field::new("priority", t("policy.priority"), "0").integer(
+                i32::MIN.into(),
+                i32::MAX.into(),
+                false,
+            ),
         ]);
     }
     let title = if existing.is_some() {
@@ -244,50 +257,50 @@ fn editor(
                     .as_ref()
                     .is_some_and(|policy| policy.safety.read_only)
                 {
-                    return Err(HttpError::message("This policy is read only"));
+                    return Err(HttpError::message(t("policy.read_only_message")));
                 }
-                let optional = |index: usize| {
-                    let value = values[index].trim();
+                let optional = |key: &str| {
+                    let value = values[key].trim();
                     (!value.is_empty()).then(|| value.to_owned())
                 };
                 let invalid = || HttpError::message(t("policy.invalid_rules"));
                 let actions: Vec<String> =
-                    serde_json::from_str(&values[5]).map_err(|_| invalid())?;
+                    serde_json::from_str(&values["actions"]).map_err(|_| invalid())?;
                 let obligations: Vec<serde_json::Value> =
-                    serde_json::from_str(&values[6]).map_err(|_| invalid())?;
+                    serde_json::from_str(&values["obligations"]).map_err(|_| invalid())?;
                 let (name, description, priority) = match existing.as_ref() {
                     Some(policy) => (policy.name.clone(), None, 0),
                     None => (
-                        values[7].trim().to_owned(),
-                        optional(8),
-                        values[9]
+                        values["name"].trim().to_owned(),
+                        optional("description"),
+                        values["priority"]
                             .trim()
                             .parse()
-                            .map_err(|_| HttpError::message("Priority must be a signed integer"))?,
+                            .map_err(|_| HttpError::message(t("policy.signed_priority")))?,
                     ),
                 };
                 let request = CreatePolicyRequest {
                     name,
-                    policy_kind: optional(0),
+                    policy_kind: optional("kind"),
                     description,
-                    scope: optional(1),
-                    subject_ref: optional(2),
+                    scope: optional("scope"),
+                    subject_ref: optional("subject"),
                     rules: Some(
                         serde_json::json!({
-                            "effect": values[4].trim(),
+                            "effect": values["effect"].trim(),
                             "actions": actions,
                             "obligations": obligations,
                         })
                         .into(),
                     ),
-                    is_enabled: values[3]
+                    is_enabled: values["enabled"]
                         .trim()
                         .parse()
-                        .map_err(|_| HttpError::message("Enabled must be true or false"))?,
+                        .map_err(|_| HttpError::message(t("policy.enabled_bool")))?,
                     priority,
                 };
                 if request.name.is_empty() {
-                    return Err(HttpError::message("Policy name is required"));
+                    return Err(HttpError::message(t("policy.required_name")));
                 }
                 if crate::api::policy::request_targets_pin_policy(&request) {
                     return Err(HttpError::message(t("policy.pin_edit_unavailable")));

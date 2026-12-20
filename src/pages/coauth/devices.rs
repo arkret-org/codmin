@@ -62,8 +62,12 @@ pub fn page(scope: &Scope, theme: sapid::Theme, account_id: String) -> impl Widg
                             let id = id.clone();
                             let account = account.clone();
                             async move {
-                                coauth_devices::revoke_account_device(&account, &id, &values[0])
-                                    .await
+                                coauth_devices::revoke_account_device(
+                                    &account,
+                                    &id,
+                                    &values["reason"],
+                                )
+                                .await
                             }
                         },
                         move || changed.reload(),

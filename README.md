@@ -10,7 +10,7 @@ After cloning, enable the project's pre-commit hooks:
 git config core.hooksPath .githooks
 ```
 
-The hook runs `cargo fmt --all -- --check` and `cargo clippy --no-deps -- -D
+The hook runs `cargo +nightly fmt --all -- --check` and `cargo clippy --no-deps -- -D
 warnings` on staged Rust changes. If `.githooks/pre-commit` is missing on
 a branch, copy it from
 [`arkret-rust-sdk`](https://github.com/arkret-org/arkret-rust-sdk) and
@@ -73,21 +73,8 @@ must be authored by a key-holding client. The **Realm links** page exposes typed
 
 ## Protocol review closures
 
-These admin views close out protocol review findings. See
-[`CHANGELOG.md`](CHANGELOG.md) `[Unreleased]` and
-[`../_codmin_coland_todos.md`](../_codmin_coland_todos.md) for the canonical
-wire-breaking list.
-
-- **`ServiceDescribe` detail** — all 17 required fields rendered; the
-  combination `development_mode=true` + non-empty `verified_profiles`
-  paints red.
-- **3PID invite 5-state UI** — `claimed` / `send_failed` /
-  `revoked_by_capability_loss` / `revoked_by_inviter_left` /
-  `invalidated_by_rate_limit` are all displayed honestly; `send_failed`
-  is never masked as success.
-- **`deactivation_federation_incomplete` banner** — account-deactivation
-  pages must surface this state instead of a silent "fully-deactivated"
-  rendering.
+See [the change log](CHANGELOG.md) for protocol changes. Invite token views
+display the state returned by the service.
 
 ## Key-backup surface
 
@@ -149,7 +136,7 @@ docker run -p 9090:80 \
 
 The local image bundles a static Glory/WASM build behind nginx. At
 container start, `docker-entrypoint.sh` reads the runtime environment
-and emits `/usr/share/nginx/html/config.json` plus an nginx vhost
+and emits `/runtime/config.json` plus an nginx vhost
 configured with sane security headers.
 
 Required and optional environment variables:
@@ -180,14 +167,13 @@ party auth), edit `connect-src` in `docker-entrypoint.sh` accordingly.
 ## API Clients
 
 `coauth-admin-types` is consumed directly via the workspace path dependency,
-and coland DTOs remain in the typed facade until a `coland-admin-types` crate
-exists. API client code must preserve Arkret error envelopes, reject URL query
+and Station contracts use `coland-contracts`. API client code must preserve Arkret error envelopes, reject URL query
 credentials, propagate `X-Arkret-Request-Id`, send `Idempotency-Key` for
 mutations, and redact sensitive diagnostics.
 
 ## Dashboard Discovery
 
-The dashboard reads native Arkret discovery metadata from `/_arkret/describe` and `/_coland/admin/server/info`. Discovery-backed fields currently rendered include service DID, coauth issuer DID, delegated/public DID resolver endpoint, supported profiles, reducer/schema profiles, event-kind registry version, OpenAPI version, health summary, and conformance declarations.
+See [/server-status](src/pages/server_status.rs) for the server discovery and health views.
 
 If discovery is unavailable or an older backend omits a field, the UI renders `-` or `Unknown` and does not treat the profile as implemented.
 
@@ -200,10 +186,10 @@ src/
   pages/        Route pages
   types/        Shared response/request DTOs
   utils/        i18n, storage, config, errors and diagnostics
-e2e/            Playwright smoke and stack tests
+tests/e2e/      Playwright smoke and stack tests
 examples/       Local deployment examples, pending Arkret stack refresh
 ```
 
 ## Current Gaps
 
-See the cross-project [`../_codmin_coland_todos.md`](../_codmin_coland_todos.md). Remaining deferred work includes the docs site/user guide and example-stack cold image verification.
+See [the operator runbook](docs/operator-runbook.md) for deployment checks.

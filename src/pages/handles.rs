@@ -211,7 +211,7 @@ fn handle_actions(
                 scope,
                 theme,
                 t("handles.reassign"),
-                vec![Field::new(t("handles.subject"), "")],
+                vec![Field::new("subject", t("handles.subject"), "")],
                 Some(Danger::new(station::suffix(&id)).context(
                     &id,
                     "impact.handle_reassign",
@@ -220,13 +220,14 @@ fn handle_actions(
                 move |values| {
                     let id = reason_id.clone();
                     async move {
-                        let new_subject_id = arkret_identifiers::DidCoreId::new(values[0].trim())
-                            .map_err(|e| HttpError::message(e.to_string()))?;
+                        let new_subject_id =
+                            arkret_identifiers::DidCoreId::new(values["subject"].trim())
+                                .map_err(|e| HttpError::message(e.to_string()))?;
                         crate::api::handles::reassign_handle(
                             &id,
                             &crate::types::AdminHandleReassignBody {
                                 new_subject_id,
-                                reason: values[1].clone(),
+                                reason: values["reason"].clone(),
                             },
                         )
                         .await

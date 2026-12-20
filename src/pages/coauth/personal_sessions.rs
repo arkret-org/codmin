@@ -63,7 +63,11 @@ pub fn page(scope: &Scope, theme: sapid::Theme) -> impl Widget + use<> {
                 row.id.clone(),
                 row_theme.clone(),
                 t("coauth.personal_sessions.regenerate"),
-                vec![Field::new(t("coauth.personal_sessions.lifetime"), "3600")],
+                vec![Field::new(
+                    "lifetime",
+                    t("coauth.personal_sessions.lifetime"),
+                    "3600",
+                )],
                 Some(
                     Danger::new(common::suffix(&id))
                         .context(&id, "impact.personal_regenerate", "recovery.replace_token")
@@ -72,7 +76,7 @@ pub fn page(scope: &Scope, theme: sapid::Theme) -> impl Widget + use<> {
                 move |values| {
                     let id = id.clone();
                     async move {
-                        let seconds = lifetime(&values[0])?;
+                        let seconds = lifetime(&values["lifetime"])?;
                         credential
                             .submit(revision, coauth::regenerate_personal_session(&id, seconds))
                             .await
@@ -108,28 +112,28 @@ pub fn page(scope: &Scope, theme: sapid::Theme) -> impl Widget + use<> {
         theme.clone(),
         t("common.create"),
         vec![
-            Field::new(t("coauth.personal_sessions.name"), ""),
-            Field::new(t("coauth.personal_sessions.actor"), ""),
-            Field::new(t("coauth.personal_sessions.scope"), ""),
-            Field::new(t("coauth.personal_sessions.lifetime"), "3600"),
+            Field::new("name", t("coauth.personal_sessions.name"), ""),
+            Field::new("actor", t("coauth.personal_sessions.actor"), ""),
+            Field::new("scope", t("coauth.personal_sessions.scope"), ""),
+            Field::new("lifetime", t("coauth.personal_sessions.lifetime"), "3600"),
         ],
         None,
         move |values| async move {
-            if values[0].trim().is_empty() {
+            if values["name"].trim().is_empty() {
                 return Err(crate::utils::net::error::HttpError::message(t(
                     "coauth.personal_sessions.name_required",
                 )));
             }
-            if values[1].trim().is_empty() || values[2].trim().is_empty() {
+            if values["actor"].trim().is_empty() || values["scope"].trim().is_empty() {
                 return Err(crate::utils::net::error::HttpError::message(t(
                     "coauth.personal_sessions.actor_scope_required",
                 )));
             }
             let request = coauth_admin_types::CreatePersonalSessionRequest {
-                human_name: values[0].trim().to_owned(),
-                actor_user_id: values[1].trim().to_owned(),
-                scope: values[2].trim().to_owned(),
-                expires_in: Some(lifetime(&values[3])?),
+                human_name: values["name"].trim().to_owned(),
+                actor_user_id: values["actor"].trim().to_owned(),
+                scope: values["scope"].trim().to_owned(),
+                expires_in: Some(lifetime(&values["lifetime"])?),
             };
             credential
                 .submit(revision, coauth::create_personal_session(request))

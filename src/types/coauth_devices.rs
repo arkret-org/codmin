@@ -16,26 +16,26 @@ pub fn render_optional_timestamp(value: Option<&Timestamp>) -> String {
 }
 
 pub trait CoauthDeviceLabel {
-    fn label(&self) -> &'static str;
+    fn label(&self) -> String;
 }
 
 impl CoauthDeviceLabel for CoauthDeviceRiskLevel {
-    fn label(&self) -> &'static str {
+    fn label(&self) -> String {
         match self {
-            Self::Low => "Low",
-            Self::Medium => "Medium",
-            Self::High => "High",
-            Self::Unknown => "Unknown",
+            Self::Low => crate::utils::i18n::t("coauth_devices.status_low"),
+            Self::Medium => crate::utils::i18n::t("coauth_devices.status_medium"),
+            Self::High => crate::utils::i18n::t("coauth_devices.status_high"),
+            Self::Unknown => crate::utils::i18n::t("coauth_devices.status_unknown"),
         }
     }
 }
 
 impl CoauthDeviceLabel for CoauthDeviceMfaState {
-    fn label(&self) -> &'static str {
+    fn label(&self) -> String {
         match self {
-            Self::Verified => "Verified",
-            Self::Required => "Required",
-            Self::Unknown => "Unknown",
+            Self::Verified => crate::utils::i18n::t("coauth_devices.status_verified"),
+            Self::Required => crate::utils::i18n::t("coauth_devices.status_required"),
+            Self::Unknown => crate::utils::i18n::t("coauth_devices.status_unknown"),
         }
     }
 }

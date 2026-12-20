@@ -47,7 +47,7 @@ spec:
               value: https://coauth.example.com
             # Optional opt-in browser telemetry sink (see DEPLOYMENT.md).
             # - name: CODMIN_TELEMETRY_ENDPOINT
-            #   value: https://telemetry.example.com/api/v1/telemetry/error
+            #   value: /api/v1/telemetry/error
           readinessProbe:
             httpGet:
               path: /healthz/deep

@@ -25,11 +25,7 @@ Out-of-scope:
 ## Administrative reads
 
 Render protected records only after verifying the operator's current authorization
-for the source Realm or Sidecar. A read projection's `effective_scope` must
-match the creating Event's signed `scope_ref`.
+for the requested resource. Enforce permissions at the service handling the request.
+A successful sign-in or visible navigation link alone grants no access.
 
-Violations of these invariants are treated as security issues.
-
-## Disclosure
-
-Coordinated disclosure preferred; we will credit reporters in CHANGELOG unless anonymity is requested.
+Report unauthorized reads through the security contact above.

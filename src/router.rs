@@ -132,7 +132,14 @@ pub fn current_path() -> String {
         "/".into()
     }
 }
+#[cfg(target_arch = "wasm32")]
+mod history;
+
 pub fn navigate(path: &str) {
+    #[cfg(target_arch = "wasm32")]
+    if history::visit(path) {
+        return;
+    }
     #[cfg(target_arch = "wasm32")]
     if let Some(window) = web_sys::window() {
         let _ = window.location().assign(path);
@@ -152,8 +159,8 @@ fn apply_preference(choice: PreferenceChange) {
         PreferenceChange::Language(language) => crate::utils::i18n::set_language(language),
         PreferenceChange::Theme(theme) => crate::components::theme::set_theme(&theme),
     }
-    crate::utils::drafts::permit_navigation();
-    navigate(&current_path());
+    #[cfg(target_arch = "wasm32")]
+    history::refresh();
 }
 
 fn request_preference(
@@ -234,7 +241,21 @@ fn authenticated(
     let no_theme = theme.clone();
     let wait_theme = theme.clone();
     let weak = scope.downgrade();
-    when(allowed, move || shell(theme.clone(), route.clone())).otherwise(move || {
+    let active = scope.cage(route);
+    when(allowed, move || {
+        widget(move |scope| {
+            #[cfg(target_arch = "wasm32")]
+            history::listen(scope, active)?;
+            crate::components::ui::reactive(active, |_, route| {
+                let theme = crate::appearance::theme(
+                    crate::components::theme::get_resolved_theme() == "dark",
+                );
+                Box::new(shell(theme, route))
+            })
+            .show_in(scope)
+        })
+    })
+    .otherwise(move || {
         let denied_theme = no_theme.clone();
         let pending_theme = wait_theme.clone();
         let weak = weak.clone();
@@ -287,441 +308,10 @@ fn probe(scope: &Scope, verdict: Cage<Option<bool>>, message: Cage<String>, busy
     }
 }
 
-fn shell(theme: sapid::Theme, route: Route) -> impl Widget {
-    widget(move |scope| {
-        let collapsed = scope.cage(false);
-        let shell_class = scope.bond(move || {
-            if collapsed.get() {
-                "codmin-shell sidebar-collapsed".to_owned()
-            } else {
-                "codmin-shell".to_owned()
-            }
-        });
-        let nav_theme = theme.clone();
-        let header_theme = theme.clone();
-        let main_theme = theme.clone();
-        let route = route.clone();
-        sapid::app_shell("codmin")
-            .theme(theme.clone())
-            .class(shell_class)
-            .sidebar(
-                sapid::sidebar("primary")
-                    .name(t("nav.dashboard"))
-                    .width(256.)
-                    .rail_width(64.)
-                    .collapsed(collapsed)
-                    .on_collapsed_change(move |value| collapsed.revise(|v| *v = value))
-                    .content(move |context| {
-                        navigation(
-                            nav_theme.clone(),
-                            route.page,
-                            collapsed,
-                            context.layout.mobile(),
-                        )
-                    }),
-            )
-            .header(move |_| header(header_theme.clone()))
-            .main(move |_| content(main_theme.clone(), route.clone()))
-            .show_in(scope)
-    })
-}
-fn header(theme: sapid::Theme) -> impl Widget {
-    widget(move |scope| {
-        let show_help = scope.cage(false);
-        crate::utils::drafts::protect_navigation(scope)?;
-        crate::browser::keyboard_shortcuts(scope, show_help)?;
-        let describe = crate::components::ui::resource(scope, || async {
-            Ok(crate::api::server::get_server_describe().await.ok())
-        });
-        let warning = describe.data.map(|value| {
-            value.as_ref().is_some_and(|value| {
-                value.as_ref().is_ok_and(|description| {
-                    description.as_ref().is_some_and(|d| d.development_mode)
-                })
-            })
-        });
-        let error = scope.cage(String::new());
-        let busy = scope.cage(false);
-        let weak = scope.downgrade();
-        let user = crate::utils::net::session::current_user();
-        let identity = user
-            .display_name
-            .clone()
-            .or(user.id.clone())
-            .unwrap_or_default();
-        let initial = identity
-            .trim_start_matches('@')
-            .chars()
-            .next()
-            .map(|c| c.to_uppercase().to_string())
-            .unwrap_or_else(|| "A".into());
-        let expiry = crate::api::auth::token_expiry_ms()
-            .map(crate::utils::fmt::date::format_timestamp)
-            .unwrap_or_else(|| "session expiry unknown".into());
-        let language = scope.cage(Some(
-            crate::utils::i18n::current_language().code().to_owned(),
-        ));
-        let pending_preference = scope.cage(None::<PreferenceChange>);
-        let help_theme = theme.clone();
-        let warning_theme = theme.clone();
-        let controls = row().class("app-header-controls").fill((
-            sapid::native_select("header-language")
-                .theme(theme.clone())
-                .class("app-header-language")
-                .label(t("nav.language"))
-                .value(language)
-                .options(
-                    crate::utils::i18n::Language::all()
-                        .iter()
-                        .map(|language| sapid::select_option(language.code(), language.label())),
-                )
-                .on_value_change(move |value| {
-                    if let Some(lang) = value
-                        .as_deref()
-                        .and_then(crate::utils::i18n::Language::from_code)
-                    {
-                        language.revise(|value| {
-                            *value = Some(crate::utils::i18n::current_language().code().to_owned())
-                        });
-                        request_preference(
-                            PreferenceChange::Language(lang),
-                            pending_preference,
-                            error,
-                        );
-                    }
-                }),
-            sapid::button()
-                .theme(theme.clone())
-                .unstyled()
-                .name(t("nav.theme"))
-                .label(t("nav.theme"))
-                .class("header-icon theme-toggle")
-                .fill(crate::appearance::icon(
-                    if crate::components::theme::get_resolved_theme() == "dark" {
-                        "sun"
-                    } else {
-                        "moon"
-                    },
-                ))
-                .on_press(move || {
-                    let next = if crate::components::theme::get_resolved_theme() == "dark" {
-                        "light"
-                    } else {
-                        "dark"
-                    };
-                    request_preference(
-                        PreferenceChange::Theme(next.into()),
-                        pending_preference,
-                        error,
-                    );
-                }),
-            sapid::button()
-                .theme(theme.clone())
-                .unstyled()
-                .name(t("keyboard_shortcuts.title"))
-                .label(t("keyboard_shortcuts.title"))
-                .class("header-icon help-toggle")
-                .fill(crate::appearance::icon("help"))
-                .on_press(move || show_help.revise(|v| *v = !*v)),
-            row().class("app-header-user").fill((
-                text().class("user-avatar").content(initial),
-                col().class("user-identity").fill((
-                    text().class("user-name").content(identity),
-                    text()
-                        .class("user-expiry")
-                        .content(format!("token: {expiry}")),
-                )),
-            )),
-            sapid::button()
-                .theme(theme.clone())
-                .size(sapid::Size::Small)
-                .variant(sapid::ButtonVariant::Secondary)
-                .class("app-header-logout")
-                .label(t("auth.sign_out"))
-                .loading(busy)
-                .on_press(move || {
-                    if busy.get_untracked() {
-                        return;
-                    }
-                    let Some(scope) = weak.upgrade() else {
-                        return;
-                    };
-                    busy.revise(|v| *v = true);
-                    error.revise(String::clear);
-                    let _ = scope.owner().spawn(async move {
-                        let report = auth::logout().await;
-                        if report.local_cookie_cleared() {
-                            let path = report
-                                .login_warning_code()
-                                .map(|s| {
-                                    format!("/login?logout_warning={}", urlencoding::encode(&s))
-                                })
-                                .unwrap_or_else(|| "/login".into());
-                            navigate(&path);
-                        } else {
-                            error.revise(|v| *v = report.retry_message());
-                        }
-                        busy.revise(|v| *v = false);
-                    });
-                }),
-        ));
-        col().class("app-header-content").fill((controls, preference_confirmation(scope, pending_preference),
-            when(warning,move ||sapid::alert("development-mode").theme(warning_theme.clone()).severity(sapid::AlertSeverity::Danger).class("development-banner").content(t("server_status.dev_banner"))),
-            text().class("header-error").content(error),
-            when(show_help,move ||sapid::card().theme(help_theme.clone()).class("shortcut-help").title(t("keyboard_shortcuts.title")).fill((
-                text().content("g d: Dashboard · g a: Actors · g s: Spaces · g f: Federation · g v: Devices · g c: Accounts · g l: Audit · g p: Policy · g t: Server Status · g e: Capabilities"),
-                sapid::button().theme(help_theme.clone()).label(t("common.close")).on_press(move ||show_help.revise(|v|*v=false)),
-            ))),
-        )).show_in(scope)
-    })
-}
-fn navigation(
-    theme: sapid::Theme,
-    current: Page,
-    collapsed: Cage<bool>,
-    mobile: Bond<bool>,
-) -> impl Widget {
-    widget(move |scope| {
-        let class = scope.bond(move || {
-            if collapsed.get() && !mobile.get() {
-                "codmin-navigation nav-collapsed".to_owned()
-            } else {
-                "codmin-navigation".to_owned()
-            }
-        });
-        let query = scope.cage(String::new());
-        scope.effect(move || {
-            if collapsed.get() && !mobile.get() {
-                query.revise(String::clear);
-            }
-        });
-        let result_theme = theme.clone();
-        let groups = crate::components::ui::reactive(query, move |scope, query| {
-            navigation_groups(
-                scope,
-                result_theme.clone(),
-                current,
-                &query,
-                collapsed,
-                mobile,
-            )
-        });
-        col()
-            .class(class)
-            .fill((
-                row().class("sidebar-brand").fill((
-                    view().class("sidebar-brand-mark"),
-                    text().class("sidebar-brand-name").content("Arkret Admin"),
-                )),
-                sapid::text_field()
-                    .theme(theme.clone())
-                    .class("navigation-search")
-                    .name(t("nav.search"))
-                    .placeholder(t("nav.search"))
-                    .value(query)
-                    .on_value_change(move |next| query.revise(|value| *value = next)),
-                groups,
-            ))
-            .show_in(scope)
-    })
-}
-fn navigation_groups(
-    scope: &Scope,
-    theme: sapid::Theme,
-    current: Page,
-    query: &str,
-    collapsed: Cage<bool>,
-    mobile: Bond<bool>,
-) -> crate::components::ui::View {
-    type Entry = (String, String, &'static str);
-    let entries = |items: &[(&str, &str, &'static str)]| -> Vec<Entry> {
-        items
-            .iter()
-            .map(|(label, path, icon)| (t(label), path.to_string(), *icon))
-            .collect()
-    };
-    let mut sections = vec![
-        (
-            "nav.group_overview",
-            entries(&[("nav.dashboard", "/", "dashboard")]),
-        ),
-        (
-            "nav.group_access",
-            entries(&[
-                ("nav.actors", "/actors", "users"),
-                ("nav.devices", "/devices", "device"),
-                ("nav.handles", "/handles", "key"),
-                ("nav.capabilities", "/capabilities", "shield"),
-                ("nav.invite_tokens", "/invite-tokens", "key"),
-                ("nav.key_backup", "/key-backup", "key"),
-            ]),
-        ),
-        (
-            "nav.group_realms",
-            entries(&[
-                ("nav.realms", "/realms", "shield"),
-                ("nav.spaces", "/spaces", "chat"),
-            ]),
-        ),
-        (
-            "nav.group_infrastructure",
-            entries(&[
-                ("nav.federation", "/federation", "globe"),
-                ("nav.media", "/media", "image"),
-                ("nav.service_routes", "/service-routes", "layers"),
-            ]),
-        ),
-        (
-            "nav.group_audit",
-            entries(&[("nav.audit", "/audit", "file")]),
-        ),
-        (
-            "nav.group_configuration",
-            entries(&[
-                ("nav.policy", "/policy", "file"),
-                ("nav.server_status", "/server-status", "activity"),
-                ("nav.hardening", "/hardening", "shield"),
-            ]),
-        ),
-    ];
-    if crate::utils::net::session::has_coauth() {
-        sections[1].1.extend(entries(&[
-            ("nav.coauth_accounts", "/coauth/accounts", "users"),
-            ("nav.oauth2_sessions", "/coauth/oauth2-sessions", "key"),
-            ("nav.personal_tokens", "/coauth/personal-sessions", "key"),
-            (
-                "nav.registration_tokens",
-                "/coauth/registration-tokens",
-                "key",
-            ),
-            ("nav.upstream_links", "/coauth/upstream-links", "link"),
-        ]));
-        sections[4]
-            .1
-            .extend(entries(&[("nav.audit_log", "/coauth/audit-log", "file")]));
-        sections[5].1.extend(entries(&[
-            (
-                "nav.upstream_providers",
-                "/coauth/upstream-providers",
-                "link",
-            ),
-            (
-                "nav.notification_channels",
-                "/coauth/notification-channels",
-                "mail",
-            ),
-            (
-                "nav.notification_templates",
-                "/coauth/notification-templates",
-                "file",
-            ),
-            (
-                "nav.connector_health",
-                "/coauth/connector-health",
-                "activity",
-            ),
-        ]));
-    }
-    let route = resolve(&current_path());
-    if matches!(
-        route.page,
-        Page::RealmShow
-            | Page::RealmAuthority
-            | Page::RealmLinks
-            | Page::RealmMediaService
-            | Page::RealmOrganization
-    ) && let Some(id) = route.params.first().filter(|id| id.as_str() != "_")
-    {
-        for (label, suffix, icon) in [
-            ("nav.realm_authority", "authority", "shield"),
-            ("nav.realm_links", "links", "link"),
-            ("media_service.title", "media-service", "video"),
-            ("realm_organization.title", "organization", "building"),
-        ] {
-            sections[2].1.push((
-                t(label),
-                format!("/realms/{}/{}", urlencoding::encode(id), suffix),
-                icon,
-            ));
-        }
-    }
-    let query = query.trim().to_lowercase();
-    let mut children: Vec<crate::components::ui::View> = vec![];
-    for (index, (label, items)) in sections.into_iter().enumerate() {
-        let expanded = !query.is_empty()
-            || items
-                .iter()
-                .any(|(_, href, _)| nav_active(current, resolve(href).page));
-        let group_matches = t(label).to_lowercase().contains(&query);
-        let links: Vec<crate::components::ui::View> = items
-            .into_iter()
-            .filter(|(label, href, _)| {
-                query.is_empty()
-                    || group_matches
-                    || label.to_lowercase().contains(&query)
-                    || href.to_lowercase().contains(&query)
-            })
-            .map(|(label, href, icon)| {
-                Box::new(
-                    sapid::anchor()
-                        .theme(theme.clone())
-                        .unstyled()
-                        .class(format!("sidebar-nav-link nav-icon-{icon}"))
-                        .label(label.clone())
-                        .name(label)
-                        .current(nav_active(current, resolve(&href).page).then_some(Current::Page))
-                        .href(href),
-                ) as crate::components::ui::View
-            })
-            .collect();
-        if links.is_empty() {
-            continue;
-        }
-        let title = t(label);
-        let mut body = Some(links);
-        let open = scope.cage(expanded);
-        children.push(Box::new(
-            sapid::collapsible(format!("nav-group-{index}"))
-                .unstyled()
-                .class("sidebar-section sidebar-nav-group")
-                .label(title.clone())
-                .open(scope.bond(move || open.get() || (collapsed.get() && !mobile.get())))
-                .on_open_change(move |value| open.revise(|current| *current = value))
-                .trigger_content(move || {
-                    text().class("sidebar-section-label").content(title.clone())
-                })
-                .content_policy(sapid::ContentPolicy::KeepMounted)
-                .content(move || col().fill(body.take().unwrap_or_default())),
-        ));
-    }
-    if children.is_empty() {
-        children.push(Box::new(
-            text().class("nav-empty").content(t("nav.no_match")),
-        ));
-    }
-    Box::new(col().class("navigation-groups").fill(children))
-}
-fn nav_active(current: Page, target: Page) -> bool {
-    current == target
-        || matches!(
-            (current, target),
-            (Page::ActorShow, Page::ActorList)
-                | (
-                    Page::RealmShow
-                        | Page::RealmAuthority
-                        | Page::RealmLinks
-                        | Page::RealmMediaService
-                        | Page::RealmOrganization,
-                    Page::RealmList
-                )
-                | (Page::SpaceShow, Page::SpaceList)
-                | (Page::HandleShow, Page::HandleList)
-                | (Page::FederationShow, Page::FederationList)
-                | (Page::ServiceRouteShow, Page::ServiceRouteList)
-                | (Page::CoauthAccountShow, Page::CoauthAccountList)
-                | (Page::CoauthAccountDevices, Page::CoauthAccountList)
-        )
-}
+mod shell;
+use shell::shell;
+mod navigation;
+use navigation::navigation;
 fn content(theme: sapid::Theme, route: Route) -> impl Widget {
     widget(move |scope| match route.page {
         Page::Dashboard => pages::dashboard::page(scope, theme.clone()).show_in(scope),

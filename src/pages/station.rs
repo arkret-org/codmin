@@ -65,7 +65,7 @@ impl Document {
         Ok(self)
     }
     pub fn next(mut self, value: Option<String>) -> Self {
-        self.next_cursor = value.filter(|value| !value.is_empty());
+        self.next_cursor = value;
         self
     }
     pub fn numeric(mut self, page: u64, per_page: u64, total: Option<u64>) -> Self {
@@ -118,120 +118,9 @@ pub fn path(base: &str, id: &str) -> String {
 }
 
 /// Preserve structured data as fields and tables, including nested contract fields.
-pub fn value_view(theme: sapid::Theme, value: Value) -> View {
-    let mut value = Some(value);
-    Box::new(widget(move |scope| {
-        match value.take().ok_or(glory::ui::Error::Gone)? {
-            Value::Object(fields) => {
-                let mut simple = Vec::new();
-                let mut nested = Vec::new();
-                for (key, value) in fields {
-                    if value.is_object() || value.is_array() {
-                        nested.push((key, value));
-                    } else {
-                        simple.push((key.replace('_', " "), scalar(&value)));
-                    }
-                }
-                ui::details(simple).show_in(scope)?;
-                for (key, value) in nested {
-                    ui::heading(key.replace('_', " ")).show_in(scope)?;
-                    value_view(theme.clone(), value).show_in(scope)?;
-                }
-            }
-            Value::Array(values) if values.is_empty() => {
-                text().content(t("common.no_results")).show_in(scope)?;
-            }
-            Value::Array(values) => {
-                let (headers, rows) = tabular(&values);
-                ui::table(theme.clone(), headers, rows).show_in(scope)?;
-            }
-            value => text().content(scalar(&value)).show_in(scope)?,
-        }
-        Ok(())
-    }))
-}
-fn readable(value: &Value) -> String {
-    match value {
-        Value::Object(fields) => fields
-            .iter()
-            .map(|(key, value)| format!("{}: {}", key.replace('_', " "), readable(value)))
-            .collect::<Vec<_>>()
-            .join("; "),
-        Value::Array(values) => values.iter().map(readable).collect::<Vec<_>>().join("; "),
-        value => scalar(value),
-    }
-}
-fn tabular(values: &[Value]) -> (Vec<String>, Vec<Vec<String>>) {
-    let keys: Vec<_> = values
-        .iter()
-        .filter_map(Value::as_object)
-        .flat_map(|row| row.keys().cloned())
-        .collect::<BTreeSet<_>>()
-        .into_iter()
-        .collect();
-    if keys.is_empty() {
-        return (
-            vec!["Value".to_owned()],
-            values.iter().map(|value| vec![readable(value)]).collect(),
-        );
-    }
-    let headers = keys.iter().map(|key| key.replace('_', " ")).collect();
-    let rows = values
-        .iter()
-        .map(|row| {
-            keys.iter()
-                .map(|key| row.get(key).map(readable).unwrap_or_else(|| "—".into()))
-                .collect()
-        })
-        .collect();
-    (headers, rows)
-}
-fn export_section(name: &str, section: Value) {
-    match section {
-        Value::Array(rows) => {
-            let (headers, rows) = tabular(&rows);
-            let borrowed = headers.iter().map(String::as_str).collect::<Vec<_>>();
-            let csv = crate::utils::fmt::csv::build_csv(&borrowed, &rows);
-            crate::utils::fmt::csv::export_to_csv(&format!("{}.csv", name.replace(' ', "-")), &csv);
-        }
-        Value::Object(fields) => {
-            for (field, value) in fields {
-                if value.is_array() {
-                    export_section(&format!("{name}-{field}"), value);
-                }
-            }
-        }
-        _ => {}
-    }
-}
-fn scalar(value: &Value) -> String {
-    match value {
-        Value::Null => "—".into(),
-        Value::String(value) => value.clone(),
-        value => value.to_string(),
-    }
-}
-
-pub fn render(theme: sapid::Theme, document: Document) -> View {
-    if let Some(render) = document.view.as_ref() {
-        let render = render.clone();
-        return Box::new(widget(move |scope| {
-            render(scope, theme.clone()).show_in(scope)
-        }));
-    }
-    let mut document = Some(document);
-    Box::new(widget(move |scope| {
-        let document = document.take().ok_or(glory::ui::Error::Gone)?;
-        for (title, value) in document.sections {
-            sapid::card()
-                .theme(theme.clone())
-                .title(title)
-                .fill(value_view(theme.clone(), value))
-                .show_in(scope)?;
-        }
-        Ok(())
-    }))
-}
+mod document;
+use document::export_section;
+pub use document::render;
 
 pub fn browse<F, Fut>(
     scope: &Scope,
@@ -288,7 +177,23 @@ where
         .iter()
         .map(|(_, value)| scope.cage(value.to_string()))
         .collect();
-    let data = ui::resource(scope, move || loader(query.get()));
+    let data = ui::resource(scope, move || {
+        let state = query.get();
+        let history = state.cursors.clone();
+        let request = loader(state);
+        async move {
+            use crate::types::pagination::NextPage;
+            let document = request.await?;
+            if let Some(cursor) = &document.next_cursor
+                && NextPage::Cursor(cursor.clone())
+                    .checked(history.iter().filter_map(Option::as_deref))
+                    == NextPage::Invalid
+            {
+                return Err(HttpError::message(t("common.invalid_cursor")));
+            }
+            Ok(document)
+        }
+    });
     let refresh = data.clone();
     let next_data = data.clone();
     let previous_data = data.clone();
@@ -593,137 +498,4 @@ pub fn suffix(id: &str) -> String {
 }
 
 #[cfg(test)]
-mod tests {
-    use std::cell::RefCell;
-    use std::rc::Rc;
-
-    use glory::core::executor::Executor;
-    use glory::render::memory::Memory;
-    use glory::render::{
-        Capabilities, Event, Input, Mutation, NodeId, Props, Query as RenderQuery, QueryToken,
-        Receipt, Render,
-    };
-
-    use super::*;
-
-    struct QueuedRender {
-        memory: Memory,
-        events: Rc<RefCell<Vec<Input>>>,
-    }
-    impl Render for QueuedRender {
-        fn style_profile(&self) -> glory::style::Profile {
-            self.memory.style_profile()
-        }
-        fn capabilities(&self) -> Capabilities {
-            self.memory.capabilities()
-        }
-        fn apply(&mut self, values: &[Mutation]) -> Result<Receipt, glory::render::ApplyError> {
-            self.memory.apply(values)
-        }
-        fn request(
-            &mut self,
-            query: RenderQuery,
-            token: QueryToken,
-        ) -> Result<(), glory::render::Error> {
-            self.memory.request(query, token)
-        }
-        fn drain(&mut self, inputs: &mut Vec<Input>) {
-            self.memory.drain(inputs);
-            inputs.extend(self.events.borrow_mut().drain(..));
-        }
-    }
-    fn button(app: &App, label: &str) -> NodeId {
-        let tree = app.tree();
-        let mut pending = tree.roots().to_vec();
-        while let Some(id) = pending.pop() {
-            let node = tree.node(id).unwrap();
-            if matches!(node.descriptor.view().props, Props::Button(value) if value.label == label)
-            {
-                return id;
-            }
-            pending.extend(node.children.iter().copied());
-        }
-        panic!("pagination control missing: {label}")
-    }
-    #[test]
-    fn queued_double_next_and_previous_advance_only_once_per_loaded_page() {
-        let host = Rc::new(Executor::new(32));
-        let events = Rc::new(RefCell::new(Vec::new()));
-        let input = events.clone();
-        let app = App::with_host(host.clone(), move |runtime| QueuedRender {
-            memory: Memory::new(runtime),
-            events: input,
-        });
-        let requests = Rc::new(RefCell::new(Vec::new()));
-        let seen = requests.clone();
-        app.mount(browse(app.scope(), sapid::Theme::default(), "Pagination fixture".into(), vec![], move |query| {
-            seen.borrow_mut().push(query.clone());
-            async move { Ok(Document::default().next(Some(format!("cursor-{}", query.page + 1)))) }
-        })).unwrap();
-        while host.poll_one() {}
-        app.flush().unwrap();
-        let next = button(&app, &t("common.next"));
-        events.borrow_mut().extend([
-            Input::Event {
-                node: next,
-                event: Event::Activate,
-            },
-            Input::Event {
-                node: next,
-                event: Event::Activate,
-            },
-        ]);
-        app.pump().unwrap();
-        assert_eq!(requests.borrow().len(), 2);
-        assert_eq!(requests.borrow().last().unwrap().page, 2);
-        assert_eq!(requests.borrow().last().unwrap().cursor(), Some("cursor-2"));
-        while host.poll_one() {}
-        app.flush().unwrap();
-        let previous = button(&app, &t("common.previous"));
-        events.borrow_mut().extend([
-            Input::Event {
-                node: previous,
-                event: Event::Activate,
-            },
-            Input::Event {
-                node: previous,
-                event: Event::Activate,
-            },
-        ]);
-        app.pump().unwrap();
-        assert_eq!(requests.borrow().len(), 3);
-        assert_eq!(requests.borrow().last().unwrap().page, 1);
-        assert_eq!(requests.borrow().last().unwrap().cursor(), None);
-    }
-
-    #[test]
-    fn numeric_jump_validates_bounds_and_rejects_duplicates_and_opaque_cursors() {
-        let app = App::memory();
-        let query = app.scope().cage(Query {
-            fields: vec![],
-            page: 1,
-            cursors: vec![None],
-        });
-        let data = app
-            .scope()
-            .cage(Some(Ok(Document::default().numeric(1, 25, Some(101)))));
-        assert!(jump_to(query, data, "0").is_err());
-        assert!(jump_to(query, data, "6").is_err());
-        assert!(jump_to(query, data, "").is_err());
-        assert!(jump_to(query, data, "two").is_err());
-        assert!(!jump_to(query, data, "1").unwrap());
-        assert!(jump_to(query, data, "5").unwrap());
-        assert!(!jump_to(query, data, "5").unwrap());
-        assert_eq!(query.get_untracked().page, 5);
-        assert_eq!(query.get_untracked().cursors, [None]);
-        assert!(data.get_untracked().is_none());
-        data.revise(|value| {
-            *value = Some(Ok(Document::default().next(Some("opaque-next".into()))))
-        });
-        assert!(!jump_to(query, data, "2").unwrap());
-        assert_eq!(query.get_untracked().page, 5);
-        data.revise(|value| *value = Some(Ok(Document::default().numeric(5, 25, None))));
-        assert!(jump_to(query, data, "2").is_err());
-        assert_eq!(query.get_untracked().page, 5);
-    }
-}
+mod tests;

@@ -139,14 +139,12 @@ fn logout_warning_message(code: &str) -> Option<String> {
     let stages: Vec<_> = code
         .split(',')
         .filter_map(|item| match item {
-            "principal_logout" => Some("Station session cleanup"),
-            "oauth_revoke" => Some("OAuth token revocation"),
+            "principal_logout" => Some(t("logout.station_stage")),
+            "oauth_revoke" => Some(t("logout.oauth_stage")),
             _ => None,
         })
         .collect();
-    (!stages.is_empty()).then(|| format!(
-        "This browser session was closed, but {} was not confirmed. Sign in again and retry sign-out if remote cleanup is still required.", stages.join(" and ")
-    ))
+    (!stages.is_empty()).then(|| format!("{} {}", t("logout.remote_warning"), stages.join(", ")))
 }
 
 #[cfg(test)]

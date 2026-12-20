@@ -45,7 +45,7 @@ jobs:
         with:
           repository: ${{ github.repository_owner }}/arkret-rust-sdk
           path: arkret-rust-sdk
-          ref: ${{ github.ref_type == 'tag' && '23c702167583dfe7cbf22e4f33062e8f0df515d4' || 'main' }}
+          ref: ${{ github.ref_type == 'tag' && '707ec8a56e9b2bdc345c7fd1874a59be2137f1e8' || 'main' }}
           token: ${{ secrets.CI_REPO_TOKEN || github.token }}
 
       - name: Check out coauth
@@ -53,7 +53,7 @@ jobs:
         with:
           repository: ${{ github.repository_owner }}/coauth
           path: coauth
-          ref: ${{ github.ref_type == 'tag' && '4489d9f7972300f78522e5e496b056d125b64161' || 'main' }}
+          ref: ${{ github.ref_type == 'tag' && 'f76ec6ee38f1ce7e56f3782c1ace8cfd93f794a2' || 'main' }}
           token: ${{ secrets.CI_REPO_TOKEN || github.token }}
 
       - name: Check out coland
@@ -61,47 +61,7 @@ jobs:
         with:
           repository: ${{ github.repository_owner }}/coland
           path: coland
-          ref: ${{ github.ref_type == 'tag' && '4b565ba463af2cb7bcc4422c3b5e13559ad048d4' || 'main' }}
-          token: ${{ secrets.CI_REPO_TOKEN || github.token }}
-
-      - name: Checkout floria
-        uses: actions/checkout@v6
-        with:
-          repository: ${{ github.repository_owner }}/floria
-          path: floria
-          ref: ${{ github.ref_type == 'tag' && '84c92bb72ff2e8fca5098fc9aeffe976074166cc' || 'main' }}
-          token: ${{ secrets.CI_REPO_TOKEN || github.token }}
-
-      - name: Checkout garth
-        uses: actions/checkout@v6
-        with:
-          repository: ${{ github.repository_owner }}/garth
-          path: garth
-          ref: ${{ github.ref_type == 'tag' && '3c0302be9fa68eb525178ffb5bc6264b235717b7' || 'main' }}
-          token: ${{ secrets.CI_REPO_TOKEN || github.token }}
-
-      - name: Checkout bridges
-        uses: actions/checkout@v6
-        with:
-          repository: ${{ github.repository_owner }}/bridges
-          path: bridges
-          ref: ${{ github.ref_type == 'tag' && 'fb53ad30af36528011b86a538995a74854721fef' || 'main' }}
-          token: ${{ secrets.CI_REPO_TOKEN || github.token }}
-
-      - name: Checkout arkret
-        uses: actions/checkout@v6
-        with:
-          repository: ${{ github.repository_owner }}/arkret
-          path: arkret
-          ref: ${{ github.ref_type == 'tag' && 'ed66159290fd76dad0aa6a04faa029fd8fee1b34' || 'main' }}
-          token: ${{ secrets.CI_REPO_TOKEN || github.token }}
-
-      - name: Checkout savfox
-        uses: actions/checkout@v6
-        with:
-          repository: savfox-ai/savfox
-          path: savfox-ai/savfox
-          ref: ${{ github.ref_type == 'tag' && '05f25d778e9bf90afde4240da9aa2179ec8e0fff' || 'main' }}
+          ref: ${{ github.ref_type == 'tag' && 'abbb11bd724d1d47c4b75b75822244408d1bf128' || 'main' }}
           token: ${{ secrets.CI_REPO_TOKEN || github.token }}
 
       - name: Install Rust toolchain

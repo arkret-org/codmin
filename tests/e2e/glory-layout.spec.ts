@@ -125,6 +125,10 @@ for (const dark of [false,true]) {
       await page.goto(path);
       await expect(page.getByRole('main')).toBeVisible();
       await expect(page.locator('.loading,.page-loading')).toHaveCount(0);
+      if (path.startsWith('/coauth/')) {
+        const audit = await new AxeBuilder({ page }).analyze();
+        expect.soft(audit.violations.filter(v => ['critical','serious'].includes(v.impact || '')), name).toEqual([]);
+      }
       expect(errors,name+' renderer and fixture errors').toEqual([]);
       await expect(page.locator('.resource-error'),name).toHaveCount(0);
       if(await page.getByRole('main').getByRole('table').count()) {

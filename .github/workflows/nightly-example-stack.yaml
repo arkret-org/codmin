@@ -73,45 +73,11 @@ jobs:
           CI_REPO_TOKEN: ${{ secrets.CI_REPO_TOKEN || github.token }}
         run: bash ../codmin/.ci/checkout-build-dependencies.sh
 
-      - name: Check out floria
-        uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4
-        with:
-          repository: ${{ github.repository_owner }}/floria
-          path: floria
-          ref: main
-          token: ${{ secrets.CI_REPO_TOKEN || github.token }}
-
-      - name: Check out arkret-rust-sdk
-        uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4
-        with:
-          repository: ${{ github.repository_owner }}/arkret-rust-sdk
-          path: arkret-rust-sdk
-          ref: main
-          token: ${{ secrets.CI_REPO_TOKEN || github.token }}
-
-      # Coauth's package graph includes Cotest's fixture crate and Garth.
-      # Cargo resolves these manifest paths while preparing its Docker recipe.
       - name: Check out cotest
         uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4
         with:
           repository: ${{ github.repository_owner }}/cotest
           path: cotest
-          ref: main
-          token: ${{ secrets.CI_REPO_TOKEN || github.token }}
-
-      - name: Check out garth
-        uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4
-        with:
-          repository: ${{ github.repository_owner }}/garth
-          path: garth
-          ref: main
-          token: ${{ secrets.CI_REPO_TOKEN || github.token }}
-
-      - name: Check out arkret
-        uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4
-        with:
-          repository: ${{ github.repository_owner }}/arkret
-          path: arkret
           ref: main
           token: ${{ secrets.CI_REPO_TOKEN || github.token }}
 

@@ -56,10 +56,10 @@ pub fn page(scope: &Scope, theme: sapid::Theme) -> impl Widget + use<> {
             vec![
                 common::mono(row.id),
                 common::mono(common::optional(row.token)),
-                common::cell(
-                    row.uses_allowed
-                        .map_or_else(|| t("coauth.registration_tokens.unlimited"), |n| n.to_string()),
-                ),
+                common::cell(row.uses_allowed.map_or_else(
+                    || t("coauth.registration_tokens.unlimited"),
+                    |n| n.to_string(),
+                )),
                 common::cell(row.uses_completed.to_string()),
                 common::cell(row.uses_pending.to_string()),
                 common::muted(common::optional(row.expires_at)),
@@ -83,7 +83,7 @@ pub fn page(scope: &Scope, theme: sapid::Theme) -> impl Widget + use<> {
         theme.clone(),
         t("common.create"),
         vec![
-            Field::new(t("coauth.registration_tokens.uses_allowed"), "").integer(
+            Field::new("limit", t("coauth.registration_tokens.uses_allowed"), "").integer(
                 1,
                 u32::MAX.into(),
                 true,
@@ -91,7 +91,7 @@ pub fn page(scope: &Scope, theme: sapid::Theme) -> impl Widget + use<> {
         ],
         None,
         move |values| async move {
-            let value = values[0].trim();
+            let value = values["limit"].trim();
             let limit = if value.is_empty() {
                 None
             } else {

@@ -13,7 +13,6 @@ type Probe = Box<dyn Fn() -> State>;
 thread_local! {
     static PROBES: RefCell<BTreeMap<u64, Probe>> = RefCell::new(BTreeMap::new());
     static NEXT: Cell<u64> = const { Cell::new(0) };
-    static PERMIT: Cell<bool> = const { Cell::new(false) };
 }
 
 pub fn track(scope: &glory::Scope, probe: impl Fn() -> State + 'static) {
@@ -58,10 +57,6 @@ pub fn state() -> State {
     })
 }
 
-pub fn permit_navigation() {
-    PERMIT.with(|permit| permit.set(true));
-}
-
 #[cfg(target_arch = "wasm32")]
 pub fn protect_navigation(scope: &glory::Scope) -> glory::ui::Result {
     use wasm_bindgen::JsCast;
@@ -71,8 +66,7 @@ pub fn protect_navigation(scope: &glory::Scope) -> glory::ui::Result {
     };
     let listener = Closure::<dyn FnMut(web_sys::BeforeUnloadEvent)>::new(
         |event: web_sys::BeforeUnloadEvent| {
-            if PERMIT.with(|permit| permit.replace(false)) || !crate::api::auth::is_authenticated()
-            {
+            if !crate::api::auth::is_authenticated() {
                 return;
             }
             if state() != State::Clean {

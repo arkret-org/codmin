@@ -120,6 +120,7 @@ web-sys = { workspace = true, features = [
     "StorageEvent",
     "SubtleCrypto",
     "History",
+    "MouseEvent",
     "PopStateEvent",
     "PageTransitionEvent",
     "Event",

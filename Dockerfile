@@ -40,14 +40,10 @@ RUN apt-get update && apt-get install -y python3 && rm -rf /var/lib/apt/lists/*
 WORKDIR /workspace
 
 # Copy sibling path dependencies before fetching/building the browser library.
-# Preserve the umbrella layout, including Coland's indirect dependencies.
+# Keep the sibling workspace manifests for inherited dependency settings.
 COPY arkret-rust-sdk/ /workspace/arkret-rust-sdk
 COPY coauth/ /workspace/coauth
 COPY coland/ /workspace/coland
-COPY floria/ /workspace/floria
-COPY garth/ /workspace/garth
-COPY bridges/ /workspace/bridges
-COPY arkret/ /workspace/arkret
 COPY codmin/ /workspace/codmin
 
 WORKDIR /workspace/codmin

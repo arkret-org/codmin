@@ -91,19 +91,19 @@ pub fn page(scope: &Scope, theme: sapid::Theme) -> impl Widget + use<> {
         theme.clone(),
         t("common.create"),
         vec![
-            Field::new(t("coauth.upstream_providers.issuer"), ""),
-            Field::new(t("coauth.upstream_providers.client_id"), ""),
+            Field::new("issuer", t("coauth.upstream_providers.issuer"), ""),
+            Field::new("client", t("coauth.upstream_providers.client_id"), ""),
         ],
         None,
         |v| async move {
-            if v[0].trim().is_empty() || v[1].trim().is_empty() {
+            if v["issuer"].trim().is_empty() || v["client"].trim().is_empty() {
                 return Err(crate::utils::net::error::HttpError::message(
                     "Issuer and client ID are required",
                 ));
             }
             coauth::create_upstream_provider(&coauth::CreateUpstreamProviderRequest {
-                oidc_issuer_uri: v[0].trim().into(),
-                client_id: v[1].trim().into(),
+                oidc_issuer_uri: v["issuer"].trim().into(),
+                client_id: v["client"].trim().into(),
             })
             .await
             .map(|_| ())
