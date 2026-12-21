@@ -178,7 +178,7 @@ fn pin_policy_document_is_read_only_without_inspecting_resource() {
                 "pin_scope": {"kind": "realm", "id": "ak:realm:AcjPhXNC5Rr73hdU3Lep53Z0K69AczAn915GJwCtexkF"},
                 "quota": {"max_pins_per_scope": 5, "period": "PT1H"},
                 "note_visibility": "encrypted",
-                "account_data_key": "ak.search.index_manifest.v1:secret-realm-key",
+                "account_data_key": "ak.search.index_manifest.secret-realm-key",
                 "search_index": {"shard_key": "super-secret-token"}
             }),
             obligations: Vec::new(),
