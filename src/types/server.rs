@@ -119,7 +119,7 @@ mod tests {
             "service_kind": "station",
             "protocol_version": "1.0",
             "supported_profiles": [],
-            "supported_operation_bundles": [arkret_wire::OperationBundleDescriptor::STATION_HTTP_CORE_ACTIVE_V1],
+            "supported_operation_bundles": [arkret_wire::OperationBundleDescriptor::STATION_CORE_BASE_V1],
             "transport_bindings": [{
                 "kind": "http_json",
                 "base_url": "https://coland.local/",
