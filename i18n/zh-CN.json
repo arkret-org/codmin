@@ -536,7 +536,6 @@
   "realm_organization.control_subtitle": "本 Realm 所引用组织在账号权威中的控制状态与委派。",
   "realm_organization.control_title": "组织 principal 控制",
   "realm_organization.control_unavailable_title": "本地账号权威无控制记录:",
-  "realm_organization.declared_only_title": "已声明但未验证(无组织同意):",
   "realm_organization.delegation_expired": "已过期",
   "realm_organization.delegation_expiring": "即将过期",
   "realm_organization.delegation_live": "有效",

@@ -22,25 +22,6 @@ pub fn page(scope: &Scope, theme: sapid::Theme, realm_id: String) -> impl Widget
     });
     ui::resource_view(scope, theme.clone(), data, move |_, view| {
         let mut verified: Vec<View> = Vec::new();
-        if !view.relationships.declared_organization_hint_ids.is_empty() {
-            verified.push(Box::new(
-                sapid::alert("declared-only")
-                    .theme(theme.clone())
-                    .severity(sapid::AlertSeverity::Warning)
-                    .title(t("realm_organization.declared_only_title"))
-                    .content(
-                        view.relationships
-                            .declared_organization_hint_ids
-                            .iter()
-                            .map(ToString::to_string)
-                            .collect::<Vec<_>>()
-                            .join(
-                                "
-",
-                            ),
-                    ),
-            ));
-        }
         verified.push(p::table_with_key(
             theme.clone(),
             "organization-relationships",

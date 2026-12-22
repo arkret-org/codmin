@@ -343,7 +343,7 @@ export async function setupLayout(page: Page, { dark = false, language = 'en', d
       ] });
     }
     if (/^\/_coland\/admin\/realms\/[^/]+\/organizations$/.test(path) && method === 'GET') {
-      return reply({ realm_id: path.split('/')[4], declared_organization_hint_ids: [partnerOrganizationId], relationships: [
+      return reply({ realm_id: path.split('/')[4], relationships: [
         { statement_id: 'organization-statement-1', organization_id: organizationId, relationship: 'owner', status: 'active', control_scopes: ['official_badge', 'directory_listing'], issued_at: created, expires_at: expires, stream_commit_ref: layoutIds.realm.replace('ak:realm:', 'ak:stream_commit:'), issuer_role: 'organization', lifecycle_phase: 'verified_active', updated_at: recent },
         { statement_id: 'organization-statement-2', organization_id: partnerOrganizationId, relationship: 'sponsor', status: 'revoked', control_scopes: ['directory_listing'], issued_at: created, expires_at: recent, revokes_statement_id: 'organization-statement-original', issuer_role: 'account_authority', delegation_ref: 'organization-delegation-2', lifecycle_phase: 'revoked_or_expired', updated_at: recent },
       ] });

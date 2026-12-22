@@ -536,7 +536,6 @@
   "realm_organization.control_subtitle": "Account Authority control state and delegations for organizations referenced by this Realm.",
   "realm_organization.control_title": "Organization principal control",
   "realm_organization.control_unavailable_title": "No local Account Authority control record:",
-  "realm_organization.declared_only_title": "Declared but unverified (no organization consent):",
   "realm_organization.delegation_expired": "expired",
   "realm_organization.delegation_expiring": "expiring soon",
   "realm_organization.delegation_live": "live",

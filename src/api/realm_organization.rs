@@ -36,12 +36,6 @@ pub async fn get_realm_organization_admin_view(
         .relationships
         .iter()
         .map(|row| row.organization_id.to_string())
-        .chain(
-            relationships
-                .declared_organization_hint_ids
-                .iter()
-                .map(ToString::to_string),
-        )
         .collect();
 
     let mut controls = Vec::new();
