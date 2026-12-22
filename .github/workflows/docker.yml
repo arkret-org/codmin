@@ -1,6 +1,14 @@
 name: Docker
 
 on:
+  release:
+    types: [published]
+  workflow_dispatch:
+    inputs:
+      release_tag:
+        description: Published release tag (empty for a branch snapshot)
+        type: string
+        required: false
   push:
     branches: [main]
 
@@ -8,11 +16,30 @@ permissions:
   contents: read
 
 concurrency:
-  group: docker-${{ github.ref }}
+  group: docker-${{ github.event.release.tag_name || inputs.release_tag || github.ref }}
   cancel-in-progress: false
 
+env:
+  RELEASE_TAG: ${{ github.event.release.tag_name || inputs.release_tag || '' }}
+
 jobs:
+  prepare:
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+    outputs:
+      sha: ${{ steps.source.outputs.sha }}
+    steps:
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4
+      - run: python3 .ci/test_image_policy.py
+      - name: Resolve the published release or branch commit
+        id: source
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 .ci/image_policy.py prepare
+
   image:
+    needs: prepare
     name: Build and push (${{ matrix.arch }})
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 120
@@ -32,6 +59,7 @@ jobs:
         uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4
         with:
           path: codmin
+          ref: ${{ needs.prepare.outputs.sha }}
 
       # The codmin Dockerfile uses an umbrella build context (parent of
       # codmin/) so cargo path-deps `../arkret-rust-sdk/...` and
@@ -87,7 +115,7 @@ jobs:
           outputs: type=image,name=${{ steps.image.outputs.name }},push-by-digest=true,name-canonical=true,push=true
           labels: |
             org.opencontainers.image.source=https://github.com/${{ github.repository }}
-            org.opencontainers.image.revision=${{ github.sha }}
+            org.opencontainers.image.revision=${{ needs.prepare.outputs.sha }}
           cache-from: type=gha,scope=docker-${{ matrix.arch }}
           cache-to: type=gha,scope=docker-${{ matrix.arch }},mode=max,ignore-error=true
 
@@ -107,8 +135,11 @@ jobs:
           if-no-files-found: error
 
   publish:
+    concurrency:
+      group: publish-images-${{ github.event_name == 'release' || inputs.release_tag != '' }}
+      cancel-in-progress: false
     name: Publish multi-platform tags
-    needs: image
+    needs: [prepare, image]
     runs-on: ubuntu-24.04
     permissions:
       contents: read
@@ -121,24 +152,6 @@ jobs:
           pattern: digest-*
           merge-multiple: true
 
-      - name: Resolve image name
-        id: image
-        env:
-          REPOSITORY: ${{ github.repository }}
-        run: echo "name=ghcr.io/${REPOSITORY,,}" >> "$GITHUB_OUTPUT"
-
-      - name: Extract image metadata
-        id: meta
-        uses: docker/metadata-action@v6
-        with:
-          images: ${{ steps.image.outputs.name }}
-          tags: |
-            type=ref,event=branch
-            type=semver,pattern={{version}}
-            type=semver,pattern={{major}}.{{minor}}
-            type=sha,prefix=sha-,format=long
-            type=raw,value=latest,enable={{is_default_branch}}
-
       - name: Set up Docker Buildx
         uses: docker/setup-buildx-action@8d2750c68a42422c14e847fe6c8ac0403b4cbd6f # v3
 
@@ -149,22 +162,27 @@ jobs:
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
 
-      - name: Publish and inspect manifest
-        working-directory: ${{ runner.temp }}/digests
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4
+      - name: Publish multi-platform tags
         env:
-          IMAGE: ${{ steps.image.outputs.name }}
-          TAGS: ${{ steps.meta.outputs.tags }}
-          METADATA: ${{ steps.meta.outputs.json }}
+          GH_TOKEN: ${{ github.token }}
+          SOURCE_SHA: ${{ needs.prepare.outputs.sha }}
         run: |
           set -euo pipefail
-          test "$(find . -maxdepth 1 -type f | wc -l)" -eq 2
+          image="ghcr.io/${GITHUB_REPOSITORY,,}"
+          tags=$(python3 .ci/image_policy.py tags)
           args=()
-          while IFS= read -r tag; do
-            [ -z "$tag" ] || args+=(--tag "$tag")
-          done <<< "$TAGS"
+          for tag in $tags; do args+=(--tag "$image:$tag"); done
+          cd "$RUNNER_TEMP/digests"
+          test "$(find . -maxdepth 1 -type f | wc -l)" -eq 2
           sources=()
           for digest in *; do
-            sources+=("${IMAGE}@sha256:${digest}")
+            [[ $digest =~ ^[0-9a-f]{64}$ ]]
+            sources+=("$image@sha256:$digest")
           done
           docker buildx imagetools create "${args[@]}" "${sources[@]}"
-          docker buildx imagetools inspect "$(jq -r '.tags[0]' <<< "$METADATA")"
+          for tag in $tags; do
+            docker buildx imagetools inspect "$image:$tag" --raw | jq -e '
+              [.manifests[].platform | select(.os == "linux") | .architecture]
+              | contains(["amd64", "arm64"])' >/dev/null
+          done

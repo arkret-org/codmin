@@ -119,17 +119,19 @@ python scripts/build-web.py --release
 ## Container
 
 Images are published to `ghcr.io/arkret-org/codmin` for Linux amd64 and arm64.
-Main branch builds publish `latest`, `main`, and `sha-<commit>`; `v*` tags publish
-version tags (stable versions also update `latest`). Pull requests build and scan
-both architectures without publishing.
+The current `main` commit publishes `:main` and `:edge`. Each build also
+publishes `:sha-<full-commit>`. A published GitHub Release such as `v1.2.3`
+gets `:1.2.3`. Only the highest stable SemVer marked latest on GitHub can
+update `:latest`. Use `:edge` before the first stable release and pin a digest
+for reproducible deployments.
 
 ```bash
-docker pull ghcr.io/arkret-org/codmin:latest
+docker pull ghcr.io/arkret-org/codmin:edge
 docker run -p 9090:80 \
   -e COLAND_URL=http://coland:8008 \
   -e COAUTH_URL=http://coauth:7080 \
   -e COAUTH_PUBLIC_URL=https://auth.example.com \
-  ghcr.io/arkret-org/codmin:latest
+  ghcr.io/arkret-org/codmin:edge
 ```
 
 ## Deployment
