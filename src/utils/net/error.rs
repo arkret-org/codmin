@@ -80,13 +80,13 @@ pub fn display_error(errcode: &str, status: u16, message: &str) -> String {
         arkret_wire::ErrorCode::RATE_LIMITED => "Rate limited",
         arkret_wire::ErrorCode::TEMPORARILY_UNAVAILABLE => "Service temporarily unavailable",
         arkret_wire::ErrorCode::SCHEMA_VIOLATION => "Request validation failed",
-        arkret_wire::ErrorCode::POLICY_DENIED | arkret_wire::ErrorCode::POLICY_VIOLATION => {
+        arkret_wire::ReasonCode::POLICY_DENIED | arkret_wire::ReasonCode::POLICY_VIOLATION => {
             "Required policy approval is missing"
         }
-        arkret_wire::ErrorCode::AUTH_EXPIRED | arkret_wire::ErrorCode::SOFT_LOGGED_OUT => {
+        arkret_wire::ErrorCode::AUTH_EXPIRED | arkret_wire::ReasonCode::SOFT_LOGGED_OUT => {
             "Session expired - sign in again"
         }
-        arkret_wire::ErrorCode::DUPLICATE_CONFLICT | arkret_wire::ErrorCode::CONFLICT => {
+        arkret_wire::ErrorCode::DUPLICATE_CONFLICT | arkret_wire::ReasonCode::CONFLICT => {
             "Request conflicted with a previous mutation"
         }
         arkret_wire::ErrorCode::CAS_CONFLICT | arkret_wire::ErrorCode::FAILED_PRECONDITION => {

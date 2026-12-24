@@ -428,7 +428,7 @@
   "media_service.focus_index": "focus #{n}",
   "media_service.focus_region": "Region",
   "media_service.focus_token_endpoint": "Token endpoint",
-  "media_service.readonly_note": "Read-only. To edit, emit a ak.realm.media_service event in inkson — codmin does not write Realm policy.",
+  "media_service.readonly_note": "Read-only. To edit, submit an ak.realm.settings.update event in inkson — codmin does not write Realm policy.",
   "media_service.service_id": "service_id",
   "media_service.subtitle": "Foci list — each focus binds one media service backend (livekit, mediasoup, janus, arkret_native, moq_relay).",
   "media_service.title": "Realm media service",

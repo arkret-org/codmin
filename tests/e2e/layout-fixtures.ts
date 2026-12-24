@@ -366,7 +366,7 @@ export async function setupLayout(page: Page, { dark = false, language = 'en', d
     if (path === '/_coland/admin/media/by-actor') return reply(collection(mediaActors));
     if (path === '/_coland/admin/devices') return reply({ devices: devices.map(row => ({ id: row.id, actor_id: layoutIds.actor, display_name: row.display_name, verification_state: row.mfa_state === 'verified' ? 'verified' : 'unverified', payload: {}, created_at: row.registered_at, updated_at: recent, revoked_at: row.revoked_at })), total: 2, next_cursor: null, has_more: false, filters: {} });
     if (path === '/_coland/admin/audit') return reply({ entries: [
-      { id: 'station-audit-1', request_id: 'request-2048', action: 'admin.devices.revoke', actor_id: layoutIds.actor, device_id: layoutIds.device, realm_id: layoutIds.realm, operation_id: null, outcome: 'accepted', payload: { reason: 'Security rotation', executed_by: layoutIds.actor }, created_at: recent },
+      { id: 'station-audit-1', request_id: 'request-2048', action: 'admin.devices.revoke', actor_id: layoutIds.actor, device_id: layoutIds.device, realm_id: layoutIds.realm, operation_id: null, outcome: 'accepted', payload: { reason: 'Device revoked', executed_by: layoutIds.actor }, created_at: recent },
       { id: 'station-audit-2', request_id: 'request-2047', action: 'admin.realms.query', actor_id: layoutIds.secondActor, device_id: null, realm_id: layoutIds.secondRealm, operation_id: null, outcome: 'accepted', payload: { scope: 'deployment-admin' }, created_at: created },
     ], total: 2, next_cursor: null, has_more: false, filters: {} });
     if (path === '/_coland/admin/handles') return reply(collection(handles));

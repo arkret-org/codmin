@@ -428,7 +428,7 @@
   "media_service.focus_index": "焦点 #{n}",
   "media_service.focus_region": "区域",
   "media_service.focus_token_endpoint": "令牌端点",
-  "media_service.readonly_note": "只读视图。如需编辑,请在 inkson 内发 ak.realm.media_service 事件 —— codmin 不写 Realm 策略。",
+  "media_service.readonly_note": "只读视图。如需编辑,请在 inkson 内发 ak.realm.settings.update 事件 —— codmin 不写 Realm 策略。",
   "media_service.service_id": "service_id",
   "media_service.subtitle": "Foci 列表 —— 每个 focus 绑定一个媒体服务后端（livekit、mediasoup、janus、arkret_native、moq_relay）。",
   "media_service.title": "Realm 媒体服务",
