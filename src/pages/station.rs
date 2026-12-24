@@ -1,5 +1,5 @@
 //! Shared presentation for the Station's typed administrative reads.
-use std::collections::BTreeSet;
+use std::collections::{BTreeSet, HashSet};
 use std::future::Future;
 use std::rc::Rc;
 use std::result::Result;
@@ -12,18 +12,44 @@ use crate::components::ui::{self, View};
 use crate::utils::i18n::t;
 use crate::utils::net::error::HttpError;
 
+// Each request keeps the history for its own filters. Normal navigation
+// mutates the unique history in place once the request has finished.
+#[derive(Clone, Default)]
+struct CursorHistory {
+    trail: Vec<Rc<str>>,
+    seen: HashSet<Rc<str>>,
+}
+
+impl CursorHistory {
+    fn accepts(&self, next: &str) -> bool {
+        crate::types::pagination::NextPage::valid_cursor(next, |key| self.seen.contains(key))
+    }
+
+    fn push(&mut self, cursor: String) {
+        let cursor: Rc<str> = cursor.into();
+        self.seen.insert(cursor.clone());
+        self.trail.push(cursor);
+    }
+
+    fn pop(&mut self) {
+        if let Some(cursor) = self.trail.pop() {
+            self.seen.remove(&cursor);
+        }
+    }
+}
+
 #[derive(Clone, Default)]
 pub struct Query {
     pub fields: Vec<String>,
     pub page: u64,
-    pub cursors: Vec<Option<String>>,
+    cursors: Rc<CursorHistory>,
 }
 impl Query {
     pub fn field(&self, index: usize) -> &str {
         self.fields.get(index).map(String::as_str).unwrap_or("")
     }
     pub fn cursor(&self) -> Option<&str> {
-        self.cursors.last().and_then(Option::as_deref)
+        self.cursors.trail.last().map(AsRef::as_ref)
     }
 }
 
@@ -108,7 +134,7 @@ fn jump_to(
     data.revise(|value| *value = None);
     query.revise(|query| {
         query.page = target;
-        query.cursors = vec![None];
+        query.cursors = Default::default();
     });
     Ok(true)
 }
@@ -171,7 +197,7 @@ where
     let query = scope.cage(Query {
         fields: filters.iter().map(|(_, value)| value.to_string()).collect(),
         page: 1,
-        cursors: vec![None],
+        cursors: Default::default(),
     });
     let drafts: Vec<_> = filters
         .iter()
@@ -182,12 +208,9 @@ where
         let history = state.cursors.clone();
         let request = loader(state);
         async move {
-            use crate::types::pagination::NextPage;
             let document = request.await?;
             if let Some(cursor) = &document.next_cursor
-                && NextPage::Cursor(cursor.clone())
-                    .checked(history.iter().filter_map(Option::as_deref))
-                    == NextPage::Invalid
+                && !history.accepts(cursor)
             {
                 return Err(HttpError::message(t("common.invalid_cursor")));
             }
@@ -331,7 +354,7 @@ where
                     query.revise(|query| {
                         query.fields = drafts.iter().map(|value| value.get()).collect();
                         query.page = 1;
-                        query.cursors = vec![None];
+                        query.cursors = Default::default();
                     });
                 }),
         )
@@ -407,9 +430,7 @@ where
                             previous_data.data.revise(|value| *value = None);
                             query.revise(|query| {
                                 query.page -= 1;
-                                if query.cursors.len() > 1 {
-                                    query.cursors.pop();
-                                }
+                                Rc::make_mut(&mut query.cursors).pop();
                             });
                         }),
                     text().content(query.map(|query| format!("Page {}", query.page))),
@@ -431,19 +452,19 @@ where
                                     {
                                         return None;
                                     }
-                                    Some((None, true))
+                                    Some(None)
                                 } else {
-                                    document.next_cursor.clone().map(|next| (Some(next), false))
+                                    document.next_cursor.clone().map(Some)
                                 }
                             });
-                            if let Some((next, numeric)) = next {
+                            if let Some(next) = next {
                                 next_data.data.revise(|value| *value = None);
                                 query.revise(|query| {
                                     query.page += 1;
-                                    if numeric {
-                                        query.cursors = vec![None];
+                                    if let Some(cursor) = next {
+                                        Rc::make_mut(&mut query.cursors).push(cursor);
                                     } else {
-                                        query.cursors.push(next);
+                                        query.cursors = Default::default();
                                     }
                                 });
                             }

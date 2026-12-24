@@ -112,7 +112,7 @@ fn numeric_jump_validates_bounds_and_rejects_duplicates_and_opaque_cursors() {
     let query = app.scope().cage(Query {
         fields: vec![],
         page: 1,
-        cursors: vec![None],
+        cursors: Default::default(),
     });
     let data = app
         .scope()
@@ -125,7 +125,7 @@ fn numeric_jump_validates_bounds_and_rejects_duplicates_and_opaque_cursors() {
     assert!(jump_to(query, data, "5").unwrap());
     assert!(!jump_to(query, data, "5").unwrap());
     assert_eq!(query.get_untracked().page, 5);
-    assert_eq!(query.get_untracked().cursors, [None]);
+    assert_eq!(query.get_untracked().cursor(), None);
     assert!(data.get_untracked().is_none());
     data.revise(|value| *value = Some(Ok(Document::default().next(Some("opaque-next".into())))));
     assert!(!jump_to(query, data, "2").unwrap());
@@ -133,4 +133,29 @@ fn numeric_jump_validates_bounds_and_rejects_duplicates_and_opaque_cursors() {
     data.revise(|value| *value = Some(Ok(Document::default().numeric(5, 25, None))));
     assert!(jump_to(query, data, "2").is_err());
     assert_eq!(query.get_untracked().page, 5);
+}
+
+#[test]
+fn cursor_requests_share_immutable_history_and_backtracking_releases_only_the_tail() {
+    for pages in [10, 100, 500] {
+        let mut query = Query::default();
+        for page in 1..=pages {
+            let token = format!("opaque-{page}");
+            assert!(query.cursors.accepts(&token));
+            Rc::make_mut(&mut query.cursors).push(token);
+            let request = query.clone();
+            assert!(Rc::ptr_eq(&request.cursors, &query.cursors));
+            assert!(!request.cursors.accepts("opaque-1"));
+            assert!(!request.cursors.accepts("  "));
+        }
+        let original = query.clone();
+        let tail = original.cursor().unwrap();
+        Rc::make_mut(&mut query.cursors).pop();
+        assert!(query.cursors.accepts(tail));
+        assert!(!original.cursors.accepts(tail));
+        assert!(!query.cursors.accepts("opaque-1"));
+        query.cursors = Default::default();
+        assert!(query.cursors.accepts("opaque-1"));
+        assert_eq!(query.cursor(), None);
+    }
 }

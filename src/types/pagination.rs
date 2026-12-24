@@ -23,9 +23,15 @@ pub enum NextPage {
 }
 
 impl NextPage {
+    pub(crate) fn valid_cursor(value: &str, seen: impl FnOnce(&str) -> bool) -> bool {
+        !value.trim().is_empty() && !seen(value)
+    }
+
     pub fn checked<'a>(self, mut history: impl Iterator<Item = &'a str>) -> Self {
         match self {
-            Self::Cursor(value) if value.trim().is_empty() || history.any(|old| old == value) => {
+            Self::Cursor(value)
+                if !Self::valid_cursor(&value, |key| history.any(|old| old == key)) =>
+            {
                 Self::Invalid
             }
             other => other,

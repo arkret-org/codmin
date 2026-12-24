@@ -109,9 +109,9 @@ mod tests {
     /// Minimal payload satisfying every required `ServiceDescribe` field.
     fn base_describe() -> serde_json::Value {
         json!({
-            "service_id": "ak:did_core:web:coland.local",
+            "service_id": "ak:did_core:webvh:z6mkfixture",
             "service_resolution": {
-                "did": "did:web:coland.local",
+                "did": "did:webvh:z6mkfixture:coland.local",
                 "method_history_head": "fixture-head",
                 "version_id": "fixture-v1"
             },
@@ -149,7 +149,10 @@ mod tests {
         let describe: ServerDescribeDocument =
             serde_json::from_value(base_describe()).expect("coland describe should deserialize");
 
-        assert_eq!(describe.service_id.as_str(), "ak:did_core:web:coland.local");
+        assert_eq!(
+            describe.service_id.as_str(),
+            "ak:did_core:webvh:z6mkfixture"
+        );
         describe
             .validate()
             .expect("describe semantics should validate");
@@ -169,6 +172,15 @@ mod tests {
             vec!["message_content".to_string()]
         );
         assert!(!describe.dev_mode_with_verified_profiles());
+    }
+
+    #[test]
+    fn describe_rejects_station_identity_without_method_history() {
+        let mut payload = base_describe();
+        payload["service_id"] = json!("ak:did_core:web:coland.local");
+        payload["service_resolution"]["did"] = json!("did:web:coland.local");
+        let describe: ServerDescribeDocument = serde_json::from_value(payload).unwrap();
+        assert!(describe.validate().is_err());
     }
 
     #[test]

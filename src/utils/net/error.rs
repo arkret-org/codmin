@@ -205,7 +205,7 @@ mod tests {
     #[test]
     fn from_wire_reads_canonical_envelope_code_and_message() {
         use super::AdminProblemView;
-        let raw = r#"{"type":"https://arkret.org/problems/capability_denied","title":"Capability denied","status":403,"detail":"denied","instance":"req_1"}"#;
+        let raw = r#"{"type":"https://arkret.org/problems/capability_denied","title":"Capability denied","status":403,"recovery_class":"fail_terminal_no_retry","detail":"denied","instance":"req_1"}"#;
         let env = AdminProblemView::from_wire(raw).expect("parse");
         assert_eq!(env.code, "capability_denied");
         assert_eq!(env.detail.as_deref(), Some("denied"));
@@ -214,7 +214,7 @@ mod tests {
     #[test]
     fn from_wire_reads_retry_after() {
         use super::AdminProblemView;
-        let raw = r#"{"type":"https://arkret.org/problems/rate_limited","title":"Rate limited","status":429,"detail":"slow down","instance":"req_2","retry_after_ms":2000}"#;
+        let raw = r#"{"type":"https://arkret.org/problems/rate_limited","title":"Rate limited","status":429,"detail":"slow down","recovery_class":"retry_exact_backoff","instance":"req_2","retry_after_ms":2000}"#;
         let env = AdminProblemView::from_wire(raw).expect("parse");
         assert_eq!(env.code, "rate_limited");
         assert_eq!(env.retry_after_ms, Some(2000));
@@ -224,5 +224,7 @@ mod tests {
     fn from_wire_returns_none_for_non_envelope_body() {
         use super::AdminProblemView;
         assert!(AdminProblemView::from_wire("<html>502</html>").is_none());
+        let missing_recovery = r#"{"type":"https://arkret.org/problems/capability_denied","title":"Capability denied","status":403,"detail":"denied","instance":"req_1"}"#;
+        assert!(AdminProblemView::from_wire(missing_recovery).is_none());
     }
 }
