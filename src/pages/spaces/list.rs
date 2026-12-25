@@ -49,10 +49,10 @@ pub fn page(scope: &Scope, theme: sapid::Theme) -> impl Widget + use<> {
                                                 SpaceHealth::Tombstoned => "danger",
                                             },
                                         ),
-                                        p::plain(
-                                            row.created_at
-                                                .map_or_else(|| "-".to_string(), |ts| ts.format_rfc3339(false)),
-                                        ),
+                                        p::plain(row.created_at.map_or_else(
+                                            || "-".to_string(),
+                                            |ts| ts.format_rfc3339(false),
+                                        )),
                                         p::link(
                                             theme.clone(),
                                             t("spaces.open_detail"),

@@ -1,3 +1,4 @@
+use coauth_admin_types::health::{AuthorityHealth, Readiness};
 use glory::prelude::*;
 
 use super::server_status::status_badge;
@@ -5,7 +6,6 @@ use crate::api::server;
 use crate::components::ui::{self, Resource, View};
 use crate::types::api::HardeningStatus;
 use crate::utils::i18n::t;
-use coauth_admin_types::health::{AuthorityHealth, Readiness};
 
 #[derive(Clone)]
 enum ServiceHealth {
