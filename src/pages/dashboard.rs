@@ -291,9 +291,7 @@ fn join_or_dash(items: &[String]) -> String {
 }
 
 fn conformance_level(describe: &ServerDescribeDocument) -> Option<String> {
-    serde_json::to_value(&describe.limits)
-        .ok()
-        .and_then(|limits| json_string(&limits, &["profile_status", "conformance"]))
+    describe.extra_str(&["x_coland", "profile_status", "conformance"])
 }
 
 /// `GET /_coland/admin/server/status` is a reachability probe: it answers
@@ -305,12 +303,4 @@ fn health_summary(status: Option<&AdminServerStatus>) -> String {
         Some(_) => t("dashboard.health_issues_detected"),
         None => t("common.unknown"),
     }
-}
-
-fn json_string(value: &serde_json::Value, path: &[&str]) -> Option<String> {
-    let mut current = value;
-    for key in path {
-        current = current.get(*key)?;
-    }
-    current.as_str().map(ToOwned::to_owned)
 }
