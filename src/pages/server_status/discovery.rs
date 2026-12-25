@@ -186,7 +186,7 @@ pub(crate) fn describe_card(theme: sapid::Theme, describe: &ServerDescribeDocume
         describe
             .verified_profiles
             .iter()
-            .map(|profile| profile.profile_id.clone())
+            .map(|profile| profile.profile.clone())
             .collect(),
         Some(!describe.development_mode),
     ));
@@ -294,7 +294,7 @@ fn rate_panel(theme: sapid::Theme, policy: &arkret_models_discovery::RateLimitPo
     )];
     for entry in &policy.entries {
         let mut details: Vec<View> = Vec::new();
-        for selector in [&entry.endpoint, &entry.operation_id].into_iter().flatten() {
+        for selector in [&entry.endpoint, &entry.operation].into_iter().flatten() {
             details.push(Box::new(
                 sapid::text()
                     .theme(theme.clone())

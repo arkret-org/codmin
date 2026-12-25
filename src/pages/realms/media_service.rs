@@ -30,7 +30,7 @@ pub fn page(scope: &Scope, theme: sapid::Theme, realm_id: String) -> impl Widget
                     theme.clone(),
                     &t("media_service.focus_index").replace("{n}", &(index + 1).to_string()),
                     vec![
-                        ("media_service.focus_id", focus.focus_id.to_string()),
+                        ("media_service.focus_handle", focus.focus_handle.to_string()),
                         ("media_service.focus_backend", backend.into()),
                         (
                             "media_service.focus_region",

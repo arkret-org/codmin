@@ -210,7 +210,7 @@ fn dashboard_content(theme: sapid::Theme, data: DashboardData) -> View {
         .map(|d| {
             d.verified_profiles
                 .iter()
-                .map(|p| p.profile_id.clone())
+                .map(|p| p.profile.clone())
                 .collect::<Vec<_>>()
         })
         .unwrap_or_default();

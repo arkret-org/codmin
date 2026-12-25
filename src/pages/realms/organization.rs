@@ -64,7 +64,7 @@ pub fn page(scope: &Scope, theme: sapid::Theme, realm_id: String) -> impl Widget
                                 .unwrap_or_else(|| t("realm_organization.no_expiry")),
                         ),
                         p::stack(vec![
-                            p::mono(&row.statement_id),
+                            p::mono(&row.statement_handle),
                             p::plain(issuer_role_label(row.issuer_role)),
                         ]),
                     ]

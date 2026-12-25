@@ -61,7 +61,7 @@ const backupRows = [0, 1].map(index => ({
   actor_id: { kind: 'account', account_id: accountIdentity },
   backup_kind: 'secret_storage', backup_version: 'kb_1', series_id: backupSeries, series_sequence: index,
   created_at: index ? recent : created, ciphertext_digest: backupDigest,
-  contents: [{ item_kind: 'account_data_namespace_key', secret_id: 'preferences' }],
+  contents: [{ item_kind: 'account_data_namespace_key', secret_key: 'preferences' }],
   encryption: { recipient_kind: index ? 'recovery_public_key' : 'secret_storage_key', ...(index ? { recipient_key_ref: 'recovery-hpke-1' } : {}) },
   ...(index ? { supersedes_id: 'ak:backup:01964137-2000-7000-8000-000000000001', supersedes_digest: backupDigest, expires_at: expires } : {}),
 }));
@@ -338,14 +338,14 @@ export async function setupLayout(page: Page, { dark = false, language = 'en', d
     }
     if (/^\/_coland\/admin\/realms\/[^/]+\/media-service$/.test(path) && method === 'GET') {
       return reply({ realm_id: path.split('/')[4], service_id: 'ak:did_core:web:media.example', foci: [
-        { focus_id: 'engineering-apac', focus_kind: 'livekit', region: 'apac-east', token_endpoint: 'https://media.example/apac/token', connect_url: 'wss://media.example/apac', capabilities: ['audio', 'video', 'screen'], health_url: 'https://media.example/apac/health', cascade_group: 'engineering' },
-        { focus_id: 'engineering-eu', focus_kind: 'arkret_native', region: 'eu-central', token_endpoint: 'https://media.example/eu/token', connect_url: 'wss://media.example/eu', capabilities: ['audio', 'video'], health_url: 'https://media.example/eu/health', cascade_group: 'engineering' },
+        { focus_handle: 'engineering-apac', focus_kind: 'livekit', region: 'apac-east', token_endpoint: 'https://media.example/apac/token', connect_url: 'wss://media.example/apac', capabilities: ['audio', 'video', 'screen'], health_url: 'https://media.example/apac/health', cascade_group: 'engineering' },
+        { focus_handle: 'engineering-eu', focus_kind: 'arkret_native', region: 'eu-central', token_endpoint: 'https://media.example/eu/token', connect_url: 'wss://media.example/eu', capabilities: ['audio', 'video'], health_url: 'https://media.example/eu/health', cascade_group: 'engineering' },
       ] });
     }
     if (/^\/_coland\/admin\/realms\/[^/]+\/organizations$/.test(path) && method === 'GET') {
       return reply({ realm_id: path.split('/')[4], relationships: [
-        { statement_id: 'organization-statement-1', organization_id: organizationId, relationship: 'owner', status: 'active', control_scopes: ['official_badge', 'directory_listing'], issued_at: created, expires_at: expires, stream_commit_ref: layoutIds.realm.replace('ak:realm:', 'ak:stream_commit:'), issuer_role: 'organization', lifecycle_phase: 'verified_active', updated_at: recent },
-        { statement_id: 'organization-statement-2', organization_id: partnerOrganizationId, relationship: 'sponsor', status: 'revoked', control_scopes: ['directory_listing'], issued_at: created, expires_at: recent, revokes_statement_id: 'organization-statement-original', issuer_role: 'account_authority', delegation_ref: 'organization-delegation-2', lifecycle_phase: 'revoked_or_expired', updated_at: recent },
+        { statement_handle: 'organization-statement-1', organization_id: organizationId, relationship: 'owner', status: 'active', control_scopes: ['official_badge', 'directory_listing'], issued_at: created, expires_at: expires, stream_commit_ref: layoutIds.realm.replace('ak:realm:', 'ak:stream_commit:'), issuer_role: 'organization', lifecycle_phase: 'verified_active', updated_at: recent },
+        { statement_handle: 'organization-statement-2', organization_id: partnerOrganizationId, relationship: 'sponsor', status: 'revoked', control_scopes: ['directory_listing'], issued_at: created, expires_at: recent, revokes_statement_handle: 'organization-statement-original', issuer_role: 'account_authority', delegation_ref: 'organization-delegation-2', lifecycle_phase: 'revoked_or_expired', updated_at: recent },
       ] });
     }
     if (path.startsWith('/_coauth/admin/organizations/') && method === 'GET') {

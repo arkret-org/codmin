@@ -128,10 +128,7 @@ mod tests {
             "supported_features": [],
             "authentication_metadata": {},
             "limits": {
-                "profile_status": {
-                    "conformance": "limited_reference",
-                    "implemented_surfaces": ["station", "events_api_minimal"]
-                }
+                "blob_max_bytes": 10_485_760
             },
             "rate_limit_policy": { "policy_tag": "1", "entries": [] },
             "plaintext_visibility": { "max_visibility": "private_plaintext", "data_classes": ["message_content"] },
@@ -163,10 +160,7 @@ mod tests {
         assert_eq!(describe.service_kind, arkret_wire::ServiceKind::Station);
         assert!(!describe.development_mode);
         assert_eq!(describe.interop_surfaces[0].name, "federation.bridge");
-        assert_eq!(
-            describe.limits.extensions["profile_status"]["conformance"],
-            "limited_reference"
-        );
+        assert_eq!(describe.limits.blob_max_bytes, Some(10_485_760));
         assert_eq!(
             describe.plaintext_visibility_entries(),
             vec!["message_content".to_string()]
