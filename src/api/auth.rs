@@ -348,7 +348,7 @@ pub fn token_expiry_ms() -> Option<u64> {
 const TOKEN_REFRESH_LEEWAY_MS: u64 = 60_000;
 
 /// True if the cached access token is within `TOKEN_REFRESH_LEEWAY_MS`
-/// of expiry (or has no recorded expiry — treat as eager refresh).
+/// of a known expiry. A missing expiry leaves refresh to the 401 handler.
 pub fn token_expires_soon() -> bool {
     match token_expiry_ms() {
         Some(expiry) => {
@@ -427,6 +427,12 @@ mod wasm_tests {
         let verifier = "dBjftJeZ4CVP-mB92K27uhbUJU1p1r_wW1gFWFOEjXk";
         let challenge = compute_code_challenge(verifier).await.unwrap();
         assert_eq!(challenge, "E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM");
+    }
+
+    #[wasm_bindgen_test]
+    fn missing_expiry_does_not_trigger_proactive_refresh() {
+        super::persist_token_expiry(None);
+        assert!(!super::token_expires_soon());
     }
 
     #[wasm_bindgen_test]

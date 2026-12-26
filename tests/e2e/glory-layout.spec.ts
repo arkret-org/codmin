@@ -157,8 +157,15 @@ for (const dark of [false,true]) {
   });
 }
 
-test('account lists retain explicit Dioxus columns instead of serialized field panels',async({page})=>{
+test('header falls back to the user ID when no display name is stored', async ({ page }) => {
+  await setupLayout(page, { displayName: null });
+  await page.goto('/coauth/accounts');
+  await expect(page.locator('.user-identity .user-name')).toHaveText('alice');
+});
+
+test('account lists retain explicit columns instead of serialized field panels',async({page})=>{
   await setupLayout(page);await page.goto('/coauth/accounts');
+  await expect(page.locator('.user-identity .user-name')).toHaveText('Alice Chen');
   await expect(page.getByRole('table')).toHaveCount(1);
   await expect(page.getByRole('columnheader')).toHaveText(['Account ID','Handle','Display Name','Status','Primary principal ID','Actions']);
   await expect(page.getByRole('row')).toHaveCount(3);

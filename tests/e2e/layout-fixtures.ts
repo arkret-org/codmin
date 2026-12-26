@@ -171,7 +171,7 @@ const manifest = {
 };
 
 /** Non-empty, contract-shaped data for layout acceptance; unsupported APIs fail visibly. */
-export async function setupLayout(page: Page, { dark = false, language = 'en', developmentMode = false }: { dark?: boolean; language?: string; developmentMode?: boolean } = {}) {
+export async function setupLayout(page: Page, { dark = false, language = 'en', developmentMode = false, displayName = 'Alice Chen' }: { dark?: boolean; language?: string; developmentMode?: boolean; displayName?: string | null } = {}) {
   const errors: string[] = [];
   const requests: string[] = [];
   const missing: string[] = [];
@@ -179,14 +179,15 @@ export async function setupLayout(page: Page, { dark = false, language = 'en', d
   page.on('console', message => {
     if (message.type() === 'error' && /^Glory\b|admin region render failed/.test(message.text())) errors.push(message.text());
   });
-  await page.addInitScript(({ dark, language }) => {
+  await page.addInitScript(({ dark, language, displayName }) => {
     if (sessionStorage.getItem('glory_fixture_seeded')) return;
     sessionStorage.setItem('glory_fixture_seeded', '1');
     for (const [key, value] of Object.entries({
       session_active: '1', language, theme: dark ? 'dark' : 'light',
-      user_id: 'alice', display_name: 'Alice Chen', coauth_public_url: location.origin,
+      user_id: 'alice', coauth_public_url: location.origin,
+      ...(displayName === null ? {} : { user_display_name: displayName }),
     })) localStorage.setItem(key, JSON.stringify(value));
-  }, { dark, language });
+  }, { dark, language, displayName });
 
   const accounts = [account(layoutIds.account, 'Alice'), account(layoutIds.secondAccount, 'Bob', 'locked', layoutIds.secondActor)];
   const devices = [
