@@ -86,9 +86,7 @@ pub fn display_error(errcode: &str, status: u16, message: &str) -> String {
         arkret_wire::ErrorCode::AUTH_EXPIRED | arkret_wire::ReasonCode::SOFT_LOGGED_OUT => {
             "Session expired - sign in again"
         }
-        arkret_wire::ErrorCode::DUPLICATE_CONFLICT | arkret_wire::ReasonCode::CONFLICT => {
-            "Request conflicted with a previous mutation"
-        }
+        arkret_wire::ErrorCode::DUPLICATE_CONFLICT => "Request conflicted with a previous mutation",
         arkret_wire::ErrorCode::CAS_CONFLICT | arkret_wire::ErrorCode::FAILED_PRECONDITION => {
             "Precondition failed - refresh and retry"
         }
@@ -146,6 +144,12 @@ pub fn redact_pii(message: &str) -> String {
 #[cfg(test)]
 mod tests {
     use super::{display_error, redact_pii};
+
+    #[test]
+    fn duplicate_and_revision_conflicts_have_distinct_guidance() {
+        assert!(display_error("duplicate_conflict", 409, "").contains("previous mutation"));
+        assert!(display_error("cas_conflict", 409, "").contains("refresh and retry"));
+    }
 
     #[test]
     fn redact_pii_strips_email_ip_token() {
