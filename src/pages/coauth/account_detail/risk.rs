@@ -96,14 +96,6 @@ pub(super) fn risk_panel(
                 actions.push(ui::compact_action(detail_theme.clone(), label, form));
             }
         }
-        if allowed("proposal_approved") || allowed("approve") {
-            actions.push(Box::new(
-                sapid::button()
-                    .theme(detail_theme.clone())
-                    .label(t("risk_action_panel.approve_last"))
-                    .enabled(false),
-            ));
-        }
         if current.lifecycle_state == "approved"
             && allowed("proposal_executed")
             && let (Some(proposal), Some(action)) =
@@ -155,7 +147,9 @@ pub(super) fn risk_panel(
                 form,
             ));
         }
-        risk.push(common::group(actions));
+        if !actions.is_empty() {
+            risk.push(common::group(actions));
+        }
         common::stack(detail_theme.clone(), risk)
     })
 }

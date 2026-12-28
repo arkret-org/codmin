@@ -32,7 +32,7 @@ test('pin policy stays read-only and never renders opaque private material', asy
   expect(errors).toEqual([]);
 });
 
-test('risk approval remains disabled until the browser can produce the required admin signature', async ({ page }) => {
+test('risk approval directs administrators to sign outside codmin', async ({ page }) => {
   const errors = await setupLayout(page);
   const writes: string[] = [];
   await page.route('**/_coauth/admin/accounts/*/risk-action**', route => {
@@ -44,11 +44,8 @@ test('risk approval remains disabled until the browser can produce the required 
   const workflow = page.locator('.risk-workflow-summary');
   await expect(workflow).toContainText('proposed');
   await expect(workflow).toContainText('approve');
-  await expect(workflow).toContainText('approval is disabled fail-closed');
-  const approval = page.getByRole('button', { name: 'Approve last proposal', exact: true });
-  await expect(approval).toBeVisible();
-  await expect(approval).toBeDisabled();
-  await approval.evaluate(button => (button as HTMLButtonElement).click());
+  await expect(workflow).toContainText('Approval requires a detached Ed25519 JWS');
+  await expect(page.getByRole('button', { name: /approve last proposal/i })).toHaveCount(0);
   expect(writes).toEqual([]);
   expect(errors).toEqual([]);
 });
@@ -296,10 +293,7 @@ test(`entity summaries retain complete copyable diagnostics and explain unavaila
     await page.screenshot({ path: test.info().outputPath(`${item.marker}-summary-desktop.png`), fullPage: true });
     await page.setViewportSize({ width: 390, height: 844 });
     const wasDark = await page.locator('html').evaluate(element => element.classList.contains('dark'));
-    await Promise.all([
-      page.waitForEvent('domcontentloaded'),
-      page.locator('.theme-toggle').click(),
-    ]);
+    await page.locator('.theme-toggle').click();
     await expect.poll(() => page.locator('html').evaluate(element => element.classList.contains('dark'))).toBe(!wasDark);
     await expect(page.getByText('Current state summary', { exact: true })).toBeVisible();
     await page.evaluate(() => { for (const element of document.querySelectorAll('*')) element.scrollTop = 0; });

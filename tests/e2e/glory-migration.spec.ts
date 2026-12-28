@@ -252,7 +252,7 @@ test('a pending token regeneration survives list refresh and a remounted row can
   await page.route(`**/_coauth/admin/personal-sessions/${sessionId}/regenerate`, async route => {
     regenerations++;
     await pending;
-    return route.fulfill({ json: { data: { ...row, attributes: { ...row.attributes, access_token: token } }, links: { self: `/_coauth/admin/personal-sessions/${sessionId}` } } });
+    return route.fulfill({ status: 201, json: { data: { ...row, attributes: { ...row.attributes, access_token: token } }, links: { self: `/_coauth/admin/personal-sessions/${sessionId}` } } });
   });
   try {
     await page.goto('/coauth/personal-sessions');

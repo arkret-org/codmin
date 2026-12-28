@@ -51,7 +51,8 @@ test('account profile precedes secondary requests and survives a real history ti
   await expect.poll(() => paths.includes(api + id + '/risk-action/history')).toBe(true);
   await action(page, 'Claims').click();
   await expect(page.getByText('alice@example.org', { exact: true })).toBeVisible();
-  await expect(action(page, 'Approve last proposal')).toBeDisabled();
+  await expect(page.locator('.risk-workflow-summary')).toContainText('Approval requires a detached Ed25519 JWS');
+  await expect(action(page, 'Approve last proposal')).toHaveCount(0);
   try {
     await expect(page.locator('.resource-error')).toContainText('request timed out', { timeout: 38_000 });
   } finally { stalled.release(); }

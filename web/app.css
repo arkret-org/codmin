@@ -767,10 +767,6 @@ h3 {
     min-width: 0;
 }
 
-.two-columns {
-    grid-template-columns: repeat(2,minmax(0,1fr));
-}
-
 .three-columns {
     grid-template-columns: repeat(3,minmax(0,1fr));
 }
@@ -983,22 +979,6 @@ html.dark .stat-caption.online {
 .reason-error {
     font-size: 12px;
     color: var(--sp-danger);
-}
-
-.compact-action {
-    position: relative;
-}
-
-.compact-action>summary {
-    cursor: pointer;
-    font-size: 12px;
-    color: var(--sp-accent-text);
-    padding: 4px 8px;
-    white-space: nowrap;
-}
-
-.compact-action[open] {
-    min-width: 260px;
 }
 
 .coauth-row-actions {
@@ -1327,7 +1307,6 @@ html.dark .stat-caption.online {
 
     .three-columns,
     .four-columns,
-    .two-columns,
     .coauth-detail-grid,
     .coauth-card-grid,
     .coauth-attributes-three,

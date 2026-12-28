@@ -12,8 +12,8 @@ export const layoutIds = {
   secondSpace: 'ak:space:AVX7ebly5NnDPvZ6X2AdCALS2TlVGPEDv2mXBOJl2YKj',
   device: 'device-1234',
   session: 'session-1234',
-  operation: 'ak:operation:0199a3a6-8000-7000-8000-000000000001',
-  secondOperation: 'ak:operation:0199a3a6-8000-7000-8000-000000000002',
+  operation: '0199a3a6-8000-7000-8000-000000000001',
+  secondOperation: '0199a3a6-8000-7000-8000-000000000002',
 };
 
 const created = '2026-10-12T08:30:00.000Z';
@@ -32,7 +32,7 @@ function collection(data: unknown[]) { return { data, total: data.length, next_c
 
 // Accepted capability rows follow coland-contracts' exact-current round-trip
 // fixture: complete Actors, selectors and source revisions stay intact.
-function capability(realmId: string, principalId: string, revoked = false) {
+export function capability(realmId: string, principalId: string, revoked = false) {
   const eventRef = realmId.replace('ak:realm:', 'ak:event:');
   const grantId = realmId.replace('ak:realm:', 'ak:grant:');
   const actor = { kind: 'account', account_id: { principal_id: principalId, station_id: layoutIds.station } };
@@ -72,8 +72,18 @@ const policyRows = [
     methods: [{ kind: 'did_root' }, { kind: 'trusted_recovery_service', services: [{ service_id: 'ak:did_core:web:recovery.example', audience: 'https://recovery.example', authorization_verification_method: 'did:web:recovery.example#recovery-authorization' }] }] },
   { policy_id: 'ak:policy:01964137-3000-7000-8000-000000000001', account_id: accountIdentity, policy_revision: 1,
     acceptance_basis_commit_id: layoutIds.secondRealm.replace('ak:realm:', 'ak:stream_commit:'), trust_domain: 'ak:trust_domain:station.example',
-    issued_at: created, expires_at: recent, methods: [] },
-];
+    issued_at: created, expires_at: recent, methods: [{ kind: 'did_root' }] },
+].map(({ acceptance_basis_commit_id, accepted_at, ...fields }) => ({
+  ...fields, acceptance_basis_commit_id, accepted_at,
+  policy: {
+    schema: 'ak.schema.recovery_policy.v1', ...fields,
+    supersedes_id: fields.supersedes_id ?? null,
+    signature_proof: {
+      verification_method: 'did:web:alice.example#founding-device',
+      signature_algorithm: 'Ed25519', signature: 'Zml4dHVyZS1zaWduYXR1cmU',
+    },
+  },
+}));
 const organizationId = 'ak:did_core:web:engineering.example';
 const partnerOrganizationId = 'ak:did_core:web:community.example';
 function organizationControl(id: string, delegated = false) {
@@ -291,7 +301,7 @@ export async function setupLayout(page: Page, { dark = false, language = 'en', d
     if (path === '/_coauth/admin/personal-sessions' && method === 'GET') return reply(cursorPage(personal, path));
     if (path.endsWith('/regenerate') && path.startsWith('/_coauth/admin/personal-sessions/')) {
       const row = personal.find(row => row.id === path.split('/').at(-2)) || personal[0];
-      return reply(single({ ...row, attributes: { ...row.attributes as object, access_token: 'layout-one-shot-token' } }, path));
+      return route.fulfill({ status: 201, json: single({ ...row, attributes: { ...row.attributes as object, access_token: 'layout-one-shot-token' } }, path) });
     }
     if (path === '/_coauth/admin/oauth-sessions' && method === 'GET') return reply(cursorPage(oauth, path));
     if (path === '/_coauth/admin/upstream-oauth-providers' && method === 'GET') return reply(cursorPage(providers, path));
@@ -320,7 +330,12 @@ export async function setupLayout(page: Page, { dark = false, language = 'en', d
       return reply({ backups: backupRows.filter(row => (!series || row.series_id === series) && (!kind || row.backup_kind === kind)),
         active_series: { account_id: accountIdentity, control_realm_id: layoutIds.realm,
           authority_commit_id: layoutIds.realm.replace('ak:realm:', 'ak:stream_commit:'),
-          secret_storage: { state: 'active', active_series_id: backupSeries, series_pointer_version: 2 } }, has_more: false });
+          secret_storage: {
+            state: 'active', active_series_id: backupSeries,
+            current_commit_id: layoutIds.realm.replace('ak:realm:', 'ak:stream_commit:'),
+            series_pointer_revision: '1', series_tail_mutation_revision: '2',
+            retained_superseded_series_ids: [], superseded_retention_revision: '0',
+          } }, has_more: false });
     }
     if (path === '/_coland/root/identity/recovery-policies' && method === 'GET') {
       const principal = url.searchParams.get('principal_id');

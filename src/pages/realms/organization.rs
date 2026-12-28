@@ -269,23 +269,6 @@ fn operations(theme: sapid::Theme) -> View {
                                 }),
                             ),
                     )),
-                sapid::group().theme(theme.clone()).fill((
-                    sapid::button()
-                        .theme(theme.clone())
-                        .enabled(false)
-                        .variant(sapid::ButtonVariant::Secondary)
-                        .label(t("realm_organization.op_revoke_delegation")),
-                    sapid::button()
-                        .theme(theme.clone())
-                        .enabled(false)
-                        .variant(sapid::ButtonVariant::Secondary)
-                        .label(t("realm_organization.op_renew_delegation")),
-                    sapid::button()
-                        .theme(theme)
-                        .enabled(false)
-                        .variant(sapid::ButtonVariant::Danger)
-                        .label(t("realm_organization.op_revoke_relationship")),
-                )),
                 p::description("realm_organization.ops_pending_note"),
             )),
     )

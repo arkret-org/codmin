@@ -180,23 +180,9 @@ mod tests {
     #[test]
     fn describe_document_captures_service_extensions_in_extra() {
         let mut payload = base_describe();
-        let object = payload.as_object_mut().unwrap();
-        // coauth-proprietary top-level extension fields.
-        object.insert(
-            "x_coauth_identity_registry_resolver".to_owned(),
-            json!({
-                "mode": "delegated_resolver",
-                "endpoint": "https://auth.example.com/api/v1/identity/resolve",
-                "delegated_resolver": {
-                    "kind": "public_did_resolver",
-                    "resolver": "https://resolver.example.com/"
-                }
-            }),
-        );
-        object.insert(
-            "x_coauth_admin_audience".to_owned(),
-            json!("urn:coauth:admin"),
-        );
+        payload["x_coland"] = json!({
+            "profile_status": {"conformance": "limited_reference"}
+        });
 
         let describe: ServerDescribeDocument =
             serde_json::from_value(payload.clone()).expect("extended describe should deserialize");
@@ -215,8 +201,8 @@ mod tests {
         let current: ServerDescribeDocument = serde_json::from_value(payload).unwrap();
         assert_eq!(current.delegated_resolvers(), ["first", "second"]);
         assert_eq!(
-            describe.extra_str(&["x_coauth_admin_audience"]),
-            Some("urn:coauth:admin".to_string())
+            describe.extra_str(&["x_coland", "profile_status", "conformance"]),
+            Some("limited_reference".to_string())
         );
         assert!(!describe.description.extensions.contains_key("service_id"));
     }

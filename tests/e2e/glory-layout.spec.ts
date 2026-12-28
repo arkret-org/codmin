@@ -95,7 +95,7 @@ const pages=[
   ['/spaces','Spaces'],
   [`/spaces/${encodeURIComponent(layoutIds.space)}`,'Parent Space hierarchy'],
   [`/spaces/${encodeURIComponent(layoutIds.secondSpace)}`,'Child Space hierarchy'],
-  ['/federation','Federation'],['/federation/ak%3Aoperation%3A0199a3a6-8000-7000-8000-000000000001','Federation operation'],['/media','Media'],['/handles','Handles'],
+  ['/federation','Federation'],[`/federation/${encodeURIComponent(layoutIds.operation)}`,'Federation operation'],['/media','Media'],['/handles','Handles'],
   ['/handles/handle-1234','Active Handle detail'],['/handles/handle-5678','Revoked Handle detail'],
   ['/invite-tokens','Invite tokens'],['/policy','Policy'],
   ['/capabilities','Capabilities'],
