@@ -88,6 +88,7 @@ pub fn table_with_key(
     Box::new(
         view()
             .class("admin-table-scroll")
+            .focus(FocusMode::TabStop)
             .style(
                 Style::new()
                     .width(Length::Percent(100.0))

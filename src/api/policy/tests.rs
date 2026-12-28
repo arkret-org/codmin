@@ -32,7 +32,7 @@ fn fixture_timestamp() -> Timestamp {
 fn policy_guardrails_only_use_typed_top_level_obligations() {
     let payload = AdminPolicyPayload {
         effect: PolicyEffect::RequireReview,
-        actions: vec!["ak.realm.policy.update".to_owned()],
+        actions: vec!["ak.policy.set".to_owned()],
         resource: json!({"opaque_operator_data": {"label": "not a typed guardrail"}}),
         obligations: vec![json!({"kind": "approval_required"})],
     };
@@ -48,7 +48,7 @@ fn policy_from_document_never_interprets_or_displays_opaque_resource() {
         owner: "did:web:admin.example".to_owned(),
         scope: "ak:realm:ASrEhTMQSRXph9wD98UfShBx6MNM7ISQiBIDT0Ayiozq".to_owned(),
         subject_ref: "did:web:admin.example".to_owned(),
-        policy_kind: "ak.realm.policy.update".to_owned(),
+        policy_kind: "ak.policy.set".to_owned(),
         payload: AdminPolicyPayload {
             effect: PolicyEffect::Allow,
             actions: Vec::new(),
@@ -122,11 +122,11 @@ fn upsert_body_preserves_subject_ref_and_deny_effect() {
         name: "Targeted deny".to_owned(),
         scope: Some("ak:realm:AcTCbPKkRYcSVLkuEFQjnPuFXfCsFvSRZDAjCsho3_b-".to_owned()),
         subject_ref: Some("did:web:bob.example".to_owned()),
-        policy_kind: Some("ak.message.send".to_owned()),
+        policy_kind: Some("ak.message.create".to_owned()),
         rules: Some(
             json!({
                 "effect": "deny",
-                "actions": ["ak.message.send"]
+                "actions": ["ak.message.create"]
             })
             .into(),
         ),
@@ -143,7 +143,7 @@ fn upsert_body_preserves_subject_ref_and_deny_effect() {
 
     assert_eq!(encoded["subject_ref"], "did:web:bob.example");
     assert_eq!(encoded["effect"], "deny");
-    assert_eq!(encoded["actions"], json!(["ak.message.send"]));
+    assert_eq!(encoded["actions"], json!(["ak.message.create"]));
 }
 
 #[test]

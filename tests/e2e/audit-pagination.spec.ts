@@ -1,6 +1,23 @@
 import { expect, test } from '@playwright/test';
 import { layoutIds, setupLayout } from './layout-fixtures';
 
+test('keyboard users can scroll the audit table to later columns', async ({ page }) => {
+  await setupLayout(page);
+  await page.setViewportSize({ width: 600, height: 800 });
+  await page.goto('/coauth/audit-log');
+  const main = page.getByRole('main');
+  const scroll = main.locator('.admin-table-scroll');
+  await expect(scroll.getByRole('table')).toBeVisible();
+  await expect.poll(() => scroll.evaluate(node => node.scrollWidth > node.clientWidth)).toBe(true);
+  await main.getByRole('button', { name: 'Reset', exact: true }).focus();
+  await page.keyboard.press('Tab');
+  await expect(scroll).toBeFocused();
+  await page.keyboard.press('ArrowRight');
+  await expect.poll(() => scroll.evaluate(node => node.scrollLeft)).toBeGreaterThan(0);
+  await page.keyboard.press('Tab');
+  await expect(scroll).not.toBeFocused();
+});
+
 test('audit pages keep the last page, reset filters and isolate late responses', async ({ page }) => {
   const errors = await setupLayout(page);
   const rows = Array.from({ length: 51 }, (_, index) => ({

@@ -31,6 +31,7 @@ pub fn table_widgets(theme: sapid::Theme, headers: Vec<String>, rows: Vec<Vec<Vi
         }));
         view()
             .class("admin-table-scroll")
+            .focus(FocusMode::TabStop)
             .style(
                 Style::new()
                     .overflow_x(Overflow::Auto)
@@ -84,6 +85,7 @@ fn table_content(
             }));
         view()
             .class("admin-table-scroll")
+            .focus(FocusMode::TabStop)
             .style(
                 Style::new()
                     .overflow_x(Overflow::Auto)

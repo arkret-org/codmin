@@ -195,6 +195,12 @@ jobs:
           CODMIN_E2E_OUTPUT_DIR: ${{ runner.temp }}/codmin-migration
         run: npm run test:migration -- --reporter=line
 
+      - name: Run Glory layout and keyboard accessibility regressions
+        env:
+          CODMIN_E2E_BASE_URL: http://127.0.0.1:4173
+          CODMIN_E2E_OUTPUT_DIR: ${{ runner.temp }}/codmin-layout
+        run: npm run test:layout -- --reporter=line
+
       - name: Run Playwright smoke
         env:
           CODMIN_E2E_BASE_URL: http://127.0.0.1:4173
