@@ -120,6 +120,7 @@ pub async fn handle_oauth_callback(code: &str, state: Option<&str>) -> Result<()
         urlencoding::encode(&verifier),
     );
 
+    invalidate_refresh();
     let response = send_oauth_form_request("/oauth/token", &form_body).await?;
     if response.status >= 400 {
         return Err(make_err(format!(

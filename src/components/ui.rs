@@ -354,12 +354,12 @@ fn error_text(error: &HttpError) -> String {
         parts.push(format!("HTTP {}", error.status));
     }
     if let Some(body) = error.body.as_ref() {
-        parts.push(body.code.clone());
+        parts.push(body.code().to_owned());
     }
     if let Some(id) = error.request_id.as_ref() {
         parts.push(format!("request_id: {id}"));
     }
-    if let Some(delay) = error.retry_after_ms {
+    if let arkret_wire::RetryHint::FloorMs(delay) = error.retry_hint {
         parts.push(format!("retry_after_ms: {delay}"));
     }
     parts.join(" · ")

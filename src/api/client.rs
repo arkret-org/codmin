@@ -4,7 +4,7 @@ use serde::de::DeserializeOwned;
 use web_sys::RequestCredentials;
 
 use crate::utils::net::deadline::RequestDeadline;
-use crate::utils::net::error::{AdminProblemView, HttpError, display_error};
+use crate::utils::net::error::{HttpError, display_error, parse_admin_problem};
 use crate::utils::net::perf;
 use crate::utils::security::crypto::random_token;
 
@@ -53,7 +53,7 @@ impl<T> Success<T> {
         status: u16,
         text: &str,
         request_id: Option<String>,
-        retry_after_ms: Option<u64>,
+        retry_after_header: Option<String>,
     ) -> Result<T, HttpError> {
         let result = if status == self.status {
             (self.decode)(text)
@@ -73,7 +73,8 @@ impl<T> Success<T> {
                 status,
                 body: None,
                 request_id,
-                retry_after_ms,
+                retry_hint: arkret_wire::RetryHint::Absent,
+                retry_after_header,
             })
     }
 }
@@ -138,7 +139,8 @@ async fn raw_fetch<T>(
         status: 0,
         body: None,
         request_id: rid.clone(),
-        retry_after_ms: None,
+        retry_hint: arkret_wire::RetryHint::Absent,
+        retry_after_header: None,
     })?;
     let abort_signal = deadline.signal();
 
@@ -159,7 +161,8 @@ async fn raw_fetch<T>(
                 status: 0,
                 body: None,
                 request_id: rid.clone(),
-                retry_after_ms: None,
+                retry_hint: arkret_wire::RetryHint::Absent,
+                retry_after_header: None,
             });
         }
     }
@@ -182,7 +185,8 @@ async fn raw_fetch<T>(
             status: 0,
             body: None,
             request_id: rid.clone(),
-            retry_after_ms: None,
+            retry_hint: arkret_wire::RetryHint::Absent,
+            retry_after_header: None,
         })?
     } else {
         builder.build().map_err(|e| HttpError {
@@ -190,7 +194,8 @@ async fn raw_fetch<T>(
             status: 0,
             body: None,
             request_id: rid.clone(),
-            retry_after_ms: None,
+            retry_hint: arkret_wire::RetryHint::Absent,
+            retry_after_header: None,
         })?
     };
 
@@ -199,72 +204,81 @@ async fn raw_fetch<T>(
         status: 0,
         body: None,
         request_id: rid.clone(),
-        retry_after_ms: None,
+        retry_hint: arkret_wire::RetryHint::Absent,
+        retry_after_header: None,
     })?;
 
     let status = response.status();
     let response_request_id = header_value(response.headers(), HEADER_REQUEST_ID);
     let response_rid = response_request_id.or(rid.clone());
-    let retry_after_ms = retry_after_ms(response.headers());
-    let duration_ms = js_sys::Date::now() - start_time;
-    perf::record_api_call(duration_ms);
+    let retry_after_header = response.headers().get("Retry-After");
+    let received_at = arkret_canonical::Timestamp::now();
+    perf::record_header_latency(js_sys::Date::now() - start_time);
 
-    let text = response.text().await.map_err(|e| HttpError {
-        message: fetch_error_message(&e.to_string(), abort_signal.aborted()),
-        status,
-        body: None,
-        request_id: response_rid.clone(),
-        retry_after_ms,
+    let text = response.text().await.map_err(|e| {
+        let mut err =
+            HttpError::message(fetch_error_message(&e.to_string(), abort_signal.aborted()));
+        err.status = status;
+        err.request_id = response_rid.clone();
+        with_retry_hint(err, retry_after_header.clone(), None, received_at)
     })?;
     drop(deadline);
 
     if !(200..300).contains(&status) {
-        let (message, error_body) = format_admin_error(status, &text, retry_after_ms);
-        let err = HttpError {
-            message,
-            status,
-            body: error_body,
-            request_id: response_rid,
-            retry_after_ms,
-        };
-        // Fire-and-forget opt-in telemetry. Internal no-op when
-        // disabled / endpoint unset; never blocks the caller.
+        let err = format_admin_error(status, &text, response_rid, retry_after_header, received_at);
         crate::utils::net::telemetry::report_http_error(url, &err);
         return Err(err);
     }
 
-    success.parse(status, &text, response_rid, retry_after_ms)
+    success.parse(status, &text, response_rid, retry_after_header)
 }
 
-pub fn format_admin_error(
+fn with_retry_hint(
+    mut error: HttpError,
+    header: Option<String>,
+    problem: Option<&arkret_wire::Problem>,
+    received_at: arkret_canonical::Timestamp,
+) -> HttpError {
+    error.retry_hint = arkret_wire::RetryHint::from_http(
+        error.status,
+        header.as_deref().map(str::as_bytes),
+        problem,
+        received_at,
+    );
+    error.retry_after_header = header;
+    if let arkret_wire::RetryHint::FloorMs(ms) = error.retry_hint
+        && ms > 0
+    {
+        error.message.push(' ');
+        error.message.push_str(
+            &crate::utils::i18n::t("common.retry_after")
+                .replace("{seconds}", &ms.div_ceil(1000).to_string()),
+        );
+    }
+    error
+}
+
+fn format_admin_error(
     status: u16,
     text: &str,
-    retry_after_ms: Option<u64>,
-) -> (String, Option<AdminProblemView>) {
-    let mut error_body: Option<AdminProblemView> = AdminProblemView::from_wire(text);
-    if let Some(ref mut body) = error_body
-        && body.retry_after_ms.is_none()
-    {
-        body.retry_after_ms = retry_after_ms;
-    }
-    let mut message = if let Some(ref eb) = error_body {
-        display_error(&eb.code, status, eb.detail.as_deref().unwrap_or(""))
-    } else {
-        // Non-envelope body (opaque proxy error, HTML 5xx, etc.) — synthesize
-        // a local, non-wire code so it is never mistaken for a registry code.
-        display_error("codmin.http_status", status, text)
+    request_id: Option<String>,
+    header: Option<String>,
+    received_at: arkret_canonical::Timestamp,
+) -> HttpError {
+    let problem = parse_admin_problem(text);
+    let message = match &problem {
+        Some(body) => display_error(body.code(), status, &body.detail),
+        None => display_error("codmin.http_status", status, text),
     };
-    let retry_after_ms = error_body
-        .as_ref()
-        .and_then(|body| body.retry_after_ms)
-        .or(retry_after_ms);
-    if let Some(retry_after_ms) = retry_after_ms {
-        message.push_str(&format!(" Retry after {}s.", retry_after_ms / 1000));
-    }
-    (message, error_body)
+    let mut error = HttpError::message(message);
+    error.status = status;
+    error.request_id = request_id;
+    let mut error = with_retry_hint(error, header, problem.as_ref(), received_at);
+    error.body = problem.map(Box::new);
+    error
 }
 
-async fn with_refresh<T>(
+pub(super) async fn with_refresh<T>(
     idempotency_key: Option<String>,
     send: impl AsyncFn(Option<&str>) -> Result<T, HttpError>,
     refresh: impl AsyncFnOnce() -> bool,
@@ -291,12 +305,12 @@ async fn request<T, B: Serialize>(
         )));
     }
     let body = body.as_ref().map(json_body).transpose()?;
-    crate::api::auth::refresh_if_expiring_soon().await;
+    let round = crate::api::auth::RefreshRound::before_request().await?;
     let key = is_mutation_method(method).then(generate_idempotency_key);
     with_refresh(
         key,
         async |key| raw_fetch(url, method, body.clone(), &success, key).await,
-        async || crate::api::auth::handle_unauthorized().await,
+        async || round.handle_unauthorized().await,
     )
     .await
 }
@@ -382,25 +396,6 @@ fn fetch_error_message(error: &str, timed_out: bool) -> String {
 
 fn header_value(headers: Headers, name: &str) -> Option<String> {
     headers.get(name).filter(|value| !value.trim().is_empty())
-}
-
-fn retry_after_ms(headers: Headers) -> Option<u64> {
-    let value = header_value(headers, "Retry-After")?;
-    let trimmed = value.trim();
-    if let Some(ms) = trimmed
-        .parse::<u64>()
-        .ok()
-        .and_then(|seconds| seconds.checked_mul(1000))
-    {
-        return Some(ms);
-    }
-
-    let target_ms = js_sys::Date::parse(trimmed);
-    if target_ms.is_nan() {
-        return None;
-    }
-    let wait_ms = target_ms - js_sys::Date::now();
-    Some(wait_ms.max(0.0) as u64)
 }
 
 fn reject_query_credentials(url: &str) -> Result<(), HttpError> {

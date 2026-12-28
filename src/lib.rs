@@ -1,5 +1,8 @@
 #![allow(clippy::result_large_err)]
 #![cfg_attr(not(target_arch = "wasm32"), allow(dead_code))]
+#[cfg(all(test, target_arch = "wasm32"))]
+wasm_bindgen_test::wasm_bindgen_test_configure!(run_in_browser);
+
 mod api;
 mod appearance;
 mod browser;
@@ -14,7 +17,7 @@ mod utils;
 thread_local! { static APP: std::cell::RefCell<Option<glory::web::WebApp>> = const { std::cell::RefCell::new(None) }; }
 
 #[cfg(target_arch = "wasm32")]
-#[wasm_bindgen::prelude::wasm_bindgen(start)]
+#[cfg_attr(not(test), wasm_bindgen::prelude::wasm_bindgen(start))]
 pub fn start() -> Result<(), wasm_bindgen::JsValue> {
     logging::init();
     components::theme::apply_theme();

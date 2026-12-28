@@ -518,5 +518,5 @@ pub fn suffix(id: &str) -> String {
     chars.into_iter().collect()
 }
 
-#[cfg(test)]
+#[cfg(all(test, not(target_arch = "wasm32")))]
 mod tests;

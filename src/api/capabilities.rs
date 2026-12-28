@@ -137,7 +137,8 @@ pub async fn list_capabilities(
         status: 400,
         body: None,
         request_id: None,
-        retry_after_ms: None,
+        retry_hint: arkret_wire::RetryHint::Absent,
+        retry_after_header: None,
     })?;
     let borrowed: Vec<_> = parameters
         .iter()
@@ -150,7 +151,8 @@ pub async fn list_capabilities(
         status: 502,
         body: None,
         request_id: None,
-        retry_after_ms: None,
+        retry_hint: arkret_wire::RetryHint::Absent,
+        retry_after_header: None,
     })?;
     Ok(page)
 }

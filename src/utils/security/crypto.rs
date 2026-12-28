@@ -71,8 +71,6 @@ mod wasm_tests {
 
     use super::*;
 
-    wasm_bindgen_test_configure!(run_in_browser);
-
     #[wasm_bindgen_test]
     fn random_bytes_uses_browser_crypto() {
         let first = random_bytes(32);

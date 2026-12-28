@@ -71,10 +71,11 @@ fn dashboard_content(theme: sapid::Theme, data: DashboardData) -> View {
     let stats = data.stats.as_ref().ok();
     let info = data.info.as_ref().ok();
     let describe = data.describe.as_ref().ok();
-    let version = info
-        .map(|i| i.server_version.clone())
-        .unwrap_or_else(|| "—".into());
-    let avg = crate::utils::net::perf::average_latency();
+    let (version, online) = version_metric(
+        info.map(|i| i.server_version.as_str()),
+        data.status.as_ref().ok().map(AdminServerStatus::is_ok),
+    );
+    let (average, count) = crate::utils::net::perf::header_latency();
     let mut children: Vec<View> = vec![];
     for (id, error) in [
         ("dashboard-stats-error", data.stats.as_ref().err()),
@@ -102,9 +103,9 @@ fn dashboard_content(theme: sapid::Theme, data: DashboardData) -> View {
             metric(
                 version.clone(),
                 t("server.version"),
-                t("dashboard.server_online"),
+                reachability(online),
                 "server",
-                info.is_some(),
+                online,
             ),
             metric(
                 stats
@@ -143,13 +144,9 @@ fn dashboard_content(theme: sapid::Theme, data: DashboardData) -> View {
                 false,
             ),
             metric(
-                if avg > 0. {
-                    format!("{avg:.0}ms")
-                } else {
-                    "—".into()
-                },
+                average.map(|avg| format!("{avg:.0} ms")).unwrap_or_else(|| "—".into()),
                 t("dashboard.api_latency"),
-                t("dashboard.avg_api_response"),
+                t("dashboard.header_samples").replace("{count}", &count.to_string()),
                 "activity",
                 false,
             ),
@@ -231,10 +228,7 @@ fn dashboard_content(theme: sapid::Theme, data: DashboardData) -> View {
                 t("dashboard.overall_conformance"),
                 known(describe.and_then(conformance_level)),
             ),
-            (
-                t("dashboard.health"),
-                health_summary(data.status.as_ref().ok()),
-            ),
+            (t("dashboard.reachability"), reachability(online)),
             (t("dashboard.verified_profiles"), join_or_dash(&verified)),
             (
                 t("dashboard.claimed_profiles"),
@@ -297,10 +291,30 @@ fn conformance_level(describe: &ServerDescribeDocument) -> Option<String> {
 /// `GET /_coland/admin/server/status` is a reachability probe: it answers
 /// `ok` or it fails the request. It runs no component health checks, so the
 /// dashboard reports reachability and never invents a component roll-up.
-fn health_summary(status: Option<&AdminServerStatus>) -> String {
-    match status {
-        Some(status) if status.is_ok() => t("dashboard.health_healthy"),
-        Some(_) => t("dashboard.health_issues_detected"),
-        None => t("common.unknown"),
+fn version_metric(version: Option<&str>, probe: Option<bool>) -> (String, bool) {
+    (version.unwrap_or("—").to_string(), probe == Some(true))
+}
+
+fn reachability(online: bool) -> String {
+    if online {
+        t("dashboard.server_online")
+    } else {
+        t("common.unknown")
+    }
+}
+
+#[cfg(test)]
+#[test]
+fn only_the_status_probe_can_confirm_reachability() {
+    for info in [None, Some("1.0")] {
+        for probe in [None, Some(false), Some(true)] {
+            let (version, online) = version_metric(info, probe);
+            assert_eq!(version, info.unwrap_or("—"));
+            assert_eq!(online, probe == Some(true));
+            assert_eq!(
+                reachability(online) == t("dashboard.server_online"),
+                probe == Some(true)
+            );
+        }
     }
 }

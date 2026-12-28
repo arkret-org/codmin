@@ -2,39 +2,19 @@ use std::fmt;
 use std::sync::OnceLock;
 
 use regex_lite::Regex;
-/// Display-only projection parsed through the SDK canonical RFC 9457 Problem.
-/// This view has no protocol serializer or alternative wire representation.
-#[derive(Debug, Clone, Default)]
-pub struct AdminProblemView {
-    pub code: String,
-    pub detail: Option<String>,
-    pub retry_after_ms: Option<u64>,
-}
 
-impl AdminProblemView {
-    /// Parse the canonical spec/SDK RFC 9457 Problem Details shape
-    /// from an upstream (coland/coauth) error body. Returns `None` when the
-    /// body is not a canonical envelope (e.g. an opaque HTML 502 from the
-    /// proxy), so callers fall back to a status-only message.
-    pub fn from_wire(text: &str) -> Option<Self> {
-        let env: arkret_wire::Problem = serde_json::from_str(text).ok()?;
-        let errcode = env.code().to_owned();
-        let retry_after_ms = env.retry_after_ms();
-        Some(AdminProblemView {
-            code: errcode,
-            detail: Some(env.detail).filter(|m| !m.is_empty()),
-            retry_after_ms,
-        })
-    }
+pub fn parse_admin_problem(text: &str) -> Option<arkret_wire::Problem> {
+    serde_json::from_str(text).ok()
 }
 
 #[derive(Debug, Clone)]
 pub struct HttpError {
     pub message: String,
     pub status: u16,
-    pub body: Option<AdminProblemView>,
+    pub body: Option<Box<arkret_wire::Problem>>,
     pub request_id: Option<String>,
-    pub retry_after_ms: Option<u64>,
+    pub retry_hint: arkret_wire::RetryHint,
+    pub retry_after_header: Option<String>,
 }
 
 impl HttpError {
@@ -47,7 +27,8 @@ impl HttpError {
             status: 0,
             body: None,
             request_id: None,
-            retry_after_ms: None,
+            retry_hint: arkret_wire::RetryHint::Absent,
+            retry_after_header: None,
         }
     }
 }
@@ -57,9 +38,6 @@ impl fmt::Display for HttpError {
         write!(f, "{}", self.message)?;
         if let Some(ref rid) = self.request_id {
             write!(f, " (ref: {rid})")?;
-        }
-        if let Some(retry_after_ms) = self.retry_after_ms {
-            write!(f, " (retry after: {}s)", retry_after_ms / 1000)?;
         }
         Ok(())
     }
@@ -208,27 +186,27 @@ mod tests {
 
     #[test]
     fn from_wire_reads_canonical_envelope_code_and_message() {
-        use super::AdminProblemView;
+        use super::parse_admin_problem;
         let raw = r#"{"type":"https://arkret.org/problems/capability_denied","title":"Capability denied","status":403,"recovery_class":"fail_terminal_no_retry","detail":"denied","instance":"req_1"}"#;
-        let env = AdminProblemView::from_wire(raw).expect("parse");
-        assert_eq!(env.code, "capability_denied");
-        assert_eq!(env.detail.as_deref(), Some("denied"));
+        let env = parse_admin_problem(raw).expect("parse");
+        assert_eq!(env.code(), "capability_denied");
+        assert_eq!(env.detail, "denied");
     }
 
     #[test]
     fn from_wire_reads_retry_after() {
-        use super::AdminProblemView;
+        use super::parse_admin_problem;
         let raw = r#"{"type":"https://arkret.org/problems/rate_limited","title":"Rate limited","status":429,"detail":"slow down","recovery_class":"retry_exact_backoff","instance":"req_2","retry_after_ms":2000}"#;
-        let env = AdminProblemView::from_wire(raw).expect("parse");
-        assert_eq!(env.code, "rate_limited");
-        assert_eq!(env.retry_after_ms, Some(2000));
+        let env = parse_admin_problem(raw).expect("parse");
+        assert_eq!(env.code(), "rate_limited");
+        assert_eq!(env.retry_after_ms(), Some(2000));
     }
 
     #[test]
     fn from_wire_returns_none_for_non_envelope_body() {
-        use super::AdminProblemView;
-        assert!(AdminProblemView::from_wire("<html>502</html>").is_none());
+        use super::parse_admin_problem;
+        assert!(parse_admin_problem("<html>502</html>").is_none());
         let missing_recovery = r#"{"type":"https://arkret.org/problems/capability_denied","title":"Capability denied","status":403,"detail":"denied","instance":"req_1"}"#;
-        assert!(AdminProblemView::from_wire(missing_recovery).is_none());
+        assert!(parse_admin_problem(missing_recovery).is_none());
     }
 }

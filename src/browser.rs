@@ -69,6 +69,7 @@ fn retire_account(live: Cage<bool>) {
     if !live.get_untracked() {
         return;
     }
+    crate::api::auth::invalidate_refresh();
     live.revise(|active| *active = false);
     if crate::api::auth::is_authenticated() {
         if let Some(window) = web_sys::window() {

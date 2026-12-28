@@ -24,10 +24,7 @@
 //!   logout outcomes separately. JS-visible session state is cleared only after the cookie-owning
 //!   coauth endpoint explicitly confirms browser-session termination.
 
-use std::cell::Cell;
-
 use gloo_net::http::Request;
-use gloo_timers::future::TimeoutFuture;
 use serde::Deserialize;
 use wasm_bindgen::{JsCast, JsValue};
 use wasm_bindgen_futures::JsFuture;
@@ -228,67 +225,12 @@ fn extract_unsigned_id_token_nonce(id_token: &str) -> Option<String> {
     payload.get("nonce")?.as_str().map(String::from)
 }
 
-pub async fn handle_unauthorized() -> bool {
-    if refresh_oauth_token_singleflight().await {
-        return true;
-    }
-    clear_session_marker();
-    redirect_to_login();
-    false
-}
+mod refresh;
+use refresh::Outcome;
+pub(super) use refresh::RefreshRound;
+pub(crate) use refresh::invalidate_refresh;
 
-thread_local! {
-    static REFRESH_IN_FLIGHT: Cell<bool> = const { Cell::new(false) };
-}
-
-struct RefreshFlightGuard;
-
-impl RefreshFlightGuard {
-    fn acquire() -> Option<Self> {
-        let acquired = REFRESH_IN_FLIGHT.with(|flag| {
-            if flag.get() {
-                false
-            } else {
-                flag.set(true);
-                true
-            }
-        });
-        acquired.then_some(Self)
-    }
-}
-
-impl Drop for RefreshFlightGuard {
-    fn drop(&mut self) {
-        REFRESH_IN_FLIGHT.with(|flag| flag.set(false));
-    }
-}
-
-fn refresh_in_flight() -> bool {
-    REFRESH_IN_FLIGHT.with(|flag| flag.get())
-}
-
-async fn wait_for_refresh() -> bool {
-    let deadline = js_sys::Date::now() + 20_000.0;
-    while refresh_in_flight() {
-        if js_sys::Date::now() >= deadline {
-            return false;
-        }
-        TimeoutFuture::new(25).await;
-    }
-    true
-}
-
-async fn refresh_oauth_token_singleflight() -> bool {
-    if let Some(_guard) = RefreshFlightGuard::acquire() {
-        return refresh_oauth_token().await;
-    }
-    if !wait_for_refresh().await {
-        return false;
-    }
-    is_authenticated() && !token_expires_soon()
-}
-
-pub async fn refresh_oauth_token() -> bool {
+async fn refresh_oauth_token() -> Outcome {
     let oauth_client_id = oauth_client_id();
     // S5: the refresh token is in the httpOnly cookie. Just hit
     // /oauth/token (refresh) with credentials: "include" — coauth pulls the
@@ -298,20 +240,25 @@ pub async fn refresh_oauth_token() -> bool {
 
     let response = match send_oauth_form_request("/oauth/token", &form_body).await {
         Ok(r) => r,
-        Err(_) => return false,
+        Err(_) => return Outcome::Unavailable,
     };
+    classify_refresh(response)
+}
 
-    if response.status >= 400 {
-        return false;
+fn classify_refresh(response: TextResponse) -> Outcome {
+    match response.status {
+        200 => match serde_json::from_str::<TokenResponse>(&response.text) {
+            Ok(token) => Outcome::Success(token.expires_in),
+            Err(_) => Outcome::Unavailable,
+        },
+        401 | 403 => Outcome::Rejected,
+        400 if serde_json::from_str::<serde_json::Value>(&response.text)
+            .is_ok_and(|body| body["error"] == "invalid_grant") =>
+        {
+            Outcome::Rejected
+        }
+        _ => Outcome::Unavailable,
     }
-
-    let token_resp: TokenResponse = match serde_json::from_str(&response.text) {
-        Ok(t) => t,
-        Err(_) => return false,
-    };
-
-    persist_token_expiry(token_resp.expires_in);
-    true
 }
 
 fn has_admin_access(server_admin: Option<bool>) -> bool {
@@ -331,7 +278,9 @@ fn persist_token_expiry(expires_in: Option<u64>) {
     if let Some(expires_in) = expires_in {
         storage::set_item(
             "token_expires_at_ms",
-            &((js_sys::Date::now() as u64) + expires_in.saturating_mul(1000)).to_string(),
+            &(js_sys::Date::now() as u64)
+                .saturating_add(expires_in.saturating_mul(1000))
+                .to_string(),
         );
     } else {
         storage::remove_item("token_expires_at_ms");
@@ -359,19 +308,6 @@ pub fn token_expires_soon() -> bool {
     }
 }
 
-/// Issue a refresh round-trip if we're inside the leeway window. Called
-/// from `api::client::api_client` ahead of every admin call so the
-/// happy-path stays a single request and we don't rely on the 401 retry.
-pub async fn refresh_if_expiring_soon() {
-    if !is_authenticated() {
-        return;
-    }
-    if !token_expires_soon() {
-        return;
-    }
-    let _ = refresh_oauth_token_singleflight().await;
-}
-
 mod sign_out;
 pub use sign_out::logout;
 #[cfg(test)]
@@ -389,6 +325,7 @@ fn finalize_logout_report(report: &LogoutReport) -> bool {
 /// bearer cookie is cleared by the server's Set-Cookie response — this
 /// helper handles ONLY the markers that survive in localStorage.
 fn clear_session_marker() {
+    invalidate_refresh();
     const KEYS_TO_CLEAR: &[&str] = &[
         SESSION_ACTIVE_KEY,
         "token_expires_at_ms",
@@ -419,8 +356,6 @@ mod wasm_tests {
         LogoutReport, LogoutStepStatus, SESSION_ACTIVE_KEY, compute_code_challenge,
         finalize_logout_report, is_authenticated,
     };
-
-    wasm_bindgen_test_configure!(run_in_browser);
 
     #[wasm_bindgen_test(async)]
     async fn compute_code_challenge_matches_rfc_vector() {

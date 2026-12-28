@@ -28,8 +28,8 @@ async function setup(page: Page, admin = true) {
     if (path === '/config.json') return route.fulfill({ json: { coauth_public_url: new URL(route.request().url()).origin, oauth_client_id: '01GFWR28C4KNE04WG3HKXB7C9R' } });
     if (path === '/_coland/admin/viewer') return route.fulfill({ json: { principal_id: principal, state: 'active', devices: [], server_administrator_enabled: admin } });
     if (path === '/_coland/admin/server/stats') return route.fulfill({ json: { actor_count: 7, active_actor_count: 6, realm_count: 2, device_count: 3, federation_peer_count: 1, applet_count: 0, blob_count: 4, blob_total_size: 1024, generated_at: timestamp } });
-    if (path === '/_coland/admin/server/info') return route.fulfill({ json: { server_version: 'glory-fixture', protocol_version: '1.0', server_name: 'Migration fixture', uptime: null, service_id: 'ak:did_core:web:station.example', trust_domain: 'station.example', development_mode: false, allow_public_registration: false } });
-    if (path === '/_coland/admin/server/status') return route.fulfill({ json: { status: 'ok', service_id: 'ak:did_core:web:station.example', storage: 'postgres', development_mode: false, checked_by: principal, generated_at: timestamp, counts: { accounts: 7, devices: 3, realms: 2 } } });
+    if (path === '/_coland/admin/server/info') return route.fulfill({ json: { server_version: 'glory-fixture', protocol_version: '1.0', server_name: 'Migration fixture', uptime: null, service_id: 'ak:did_core:webvh:z6mkfixturestationa', trust_domain: 'station.example', development_mode: false, allow_public_registration: false } });
+    if (path === '/_coland/admin/server/status') return route.fulfill({ json: { status: 'ok', service_id: 'ak:did_core:webvh:z6mkfixturestationa', storage: 'postgres', development_mode: false, checked_by: principal, generated_at: timestamp, counts: { accounts: 7, devices: 3, realms: 2 } } });
     if (path.startsWith('/_')) return route.fulfill({ status: 503, json: { type: 'about:blank', title: 'Fixture endpoint unavailable', status: 503, code: 'service_unavailable', detail: 'Fixture endpoint unavailable' } });
     return route.continue();
   });
@@ -85,6 +85,34 @@ test('a server rejection blocks the admin shell despite a local session marker',
   await expect(page.getByRole('heading', { name: 'This account is not a server administrator' })).toBeVisible();
   await expect(page.getByRole('navigation')).toHaveCount(0);
   await expect(page.getByRole('button', { name: /sign out/i })).toBeEnabled();
+  expect(errors).toEqual([]);
+});
+
+test('dashboard reachability follows the probe independently of version and header latency', async ({ page }) => {
+  const errors = await setup(page);
+  let info = true;
+  let probe = true;
+  await page.route('**/_coland/admin/server/{info,status}', async route => {
+    if (route.request().url().endsWith('/info') ? info : probe) return route.fallback();
+    return route.fulfill({
+      status: 429,
+      headers: { 'Retry-After': '2' },
+      json: { type: 'https://arkret.org/problems/rate_limited', title: 'Rate limited', status: 429,
+        detail: 'Busy', recovery_class: 'retry_exact_backoff', retry_after_ms: 750 },
+    });
+  });
+  for (info of [true, false]) {
+    for (probe of [true, false]) {
+      await page.goto('/');
+      const stats = page.locator('.dashboard-stats');
+      const version = stats.locator('.stat-cell').first();
+      await expect(version.locator('.stat-value')).toHaveText(info ? 'glory-fixture' : '—');
+      await expect(version.locator('.stat-caption')).toHaveText(probe ? 'Server reachable' : 'Unknown');
+      await expect(stats.getByText('Mean time to API headers')).toBeVisible();
+      await expect(stats.getByText(/^[1-9]\d* HTTP attempts$/)).toBeVisible();
+      if (!info || !probe) await expect(page.getByText(/Retry after 2 s\./).first()).toBeVisible();
+    }
+  }
   expect(errors).toEqual([]);
 });
 
@@ -355,9 +383,9 @@ async function visitLoadedLayoutRoute(page: Page, route: string) {
       await expect(main.locator('.server-summary-grid').getByText('Arkret Engineering', { exact: true })).toBeVisible();
       await expect(main.locator('.metadata-cell').filter({
         has: page.getByText('Station DID', { exact: true }),
-      }).getByText('did:web:station.example', { exact: true })).toBeVisible();
+      }).getByText('did:webvh:z6mkfixturestationa:station.example', { exact: true })).toBeVisible();
       await expect(main.locator('.dashboard-stats').getByText('1284', { exact: true })).toBeVisible();
-      await expect(main.locator('.conformance-grid').getByText('Healthy', { exact: true })).toBeVisible();
+      await expect(main.locator('.conformance-grid').getByText('Server reachable', { exact: true })).toBeVisible();
       break;
     case '/devices':
       await expect(main.getByRole('row').filter({ hasText: 'Alice’s workstation' })).toBeVisible();
@@ -373,7 +401,7 @@ async function visitLoadedLayoutRoute(page: Page, route: string) {
       break;
     case '/server-status':
       await expect(main.locator('.server-info-card').getByText('Arkret Engineering', { exact: true })).toBeVisible();
-      await expect(main.locator('.service-description-card').getByText('did:web:station.example', { exact: true })).toBeVisible();
+      await expect(main.locator('.service-description-card').getByText('did:webvh:z6mkfixturestationa:station.example', { exact: true })).toBeVisible();
       await expect(main.locator('.node-probe').getByText(layoutIds.station, { exact: true })).toBeVisible();
       break;
   }
@@ -426,7 +454,7 @@ for (const developmentMode of [true, false]) {
       for (const response of describeResponses) {
         expect(response.status()).toBe(200);
         expect(await response.finished()).toBeNull();
-        expect((await response.json()).development_mode).toBe(developmentMode);
+        expect((await response.json()).development_only).toBe(developmentMode);
       }
       const header = page.getByRole('banner');
       await header.getByRole('button', { name: 'Keyboard Shortcuts', exact: true }).click();

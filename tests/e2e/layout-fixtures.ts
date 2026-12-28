@@ -5,7 +5,7 @@ export const layoutIds = {
   secondAccount: '01JZ9PK6HKFY0MM7C0TMZ1X8N8',
   actor: 'ak:did_core:web:alice.example',
   secondActor: 'ak:did_core:web:bob.example',
-  station: 'ak:did_core:web:station.example',
+  station: 'ak:did_core:webvh:z6mkfixturestationa',
   realm: 'ak:realm:AUwZORI60DxE1STM676ap_m1sIzBcRRCjoewWDPyAjx-',
   secondRealm: 'ak:realm:AWASxhHncyxoEbHwACOwwtlRkQ3MT2gAAiT3ZBg5sMbb',
   space: 'ak:space:AaRjkifqF_BCAMvNiejGgtBBGiw19WNl2qDz_8ro1FF3',
@@ -125,9 +125,9 @@ function realm(id: string, title: string, encrypted: boolean) {
 
 const describe = {
   service_id: layoutIds.station,
-  service_resolution: { did: 'did:web:station.example', method_history_head: 'fixture-method-head', version_id: 'fixture-v1' },
+  service_resolution: { did: 'did:webvh:z6mkfixturestationa:station.example', method_history_head: 'fixture-method-head', version_id: 'fixture-v1' },
   trust_domain: 'ak:trust_domain:station.example', service_kind: 'station', protocol_version: '1.0',
-  supported_profiles: [], supported_operation_bundles: ['ak.operation_bundle.station.http_core_active.v1'],
+  supported_profiles: [], supported_operation_bundles: ['ak.operation_bundle.station.core_base.v1'],
   transport_bindings: [{ kind: 'http_json', base_url: 'https://station.example/', extension_profile_required: null }],
   supported_features: [],
   authentication_metadata: {
@@ -385,7 +385,7 @@ export async function setupLayout(page: Page, { dark = false, language = 'en', d
       { service_id: layoutIds.station, service_kind: 'station', known: true, method_history_head: 'route-history-1', version_id: 'route-v1', cache_expires_at: expires, quarantined: false },
       { service_id: 'ak:did_core:web:partner.example', service_kind: 'station', known: true, method_history_head: 'route-history-2', version_id: 'route-v1', cache_expires_at: recent, quarantined: true },
     ], next_cursor: null, has_more: false });
-    if (path.startsWith('/_coland/admin/service-routes/')) return reply({ service_id: layoutIds.station, service_kind: 'station', known: true, method_state: { did: 'did:web:station.example', method_history_head: 'route-history-1', version_id: 'route-v1', verified_at: recent }, current_route: { did: 'did:web:station.example', method_history_head: 'route-history-1', version_id: 'route-v1', base_url: 'https://station.example', verified_at: recent }, cache: { verified_at: recent, cache_expires_at: expires, routable_at_observed_at: true }, quarantine: [], quarantine_truncated: false, observed_at: recent, authority: 'verified_method_state' });
+    if (path.startsWith('/_coland/admin/service-routes/')) return reply({ service_id: layoutIds.station, service_kind: 'station', known: true, method_state: { did: 'did:webvh:z6mkfixturestationa:station.example', method_history_head: 'route-history-1', version_id: 'route-v1', verified_at: recent }, current_route: { did: 'did:webvh:z6mkfixturestationa:station.example', method_history_head: 'route-history-1', version_id: 'route-v1', base_url: 'https://station.example', verified_at: recent }, cache: { verified_at: recent, cache_expires_at: expires, routable_at_observed_at: true }, quarantine: [], quarantine_truncated: false, observed_at: recent, authority: 'verified_method_state' });
     if (path === '/_codmin/upstreams/coauth/health') return reply({ ok: true, service: 'coauth', component_role: 'station_account_authority', owning_station: 'example.org', station_trust: 'ready', pq_hybrid_tls: 'ready', reason: null });
     if (path === '/_codmin/upstreams/coland/health') return reply({ hardening: { development_mode: false, tls_enabled: true, pq_hybrid_tls_required_group: 'X25519MLKEM768', pq_hybrid_tls_probe_artifact: 'layout-fixture', pq_hybrid_tls_probe_verified: true, csp_header_configured: true, cors_strict: true, secret_manager_in_use: true, log_redaction_enabled: true, admin_auth_mode: 'oidc', rate_limit_enabled: true, provider_credential_rotation: 'automated', checklist_score: 10, checklist_max: 10, warnings: [] } });
     if (path.startsWith('/_')) {

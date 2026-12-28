@@ -74,6 +74,7 @@ pub(super) fn classify_cookie_logout(
 }
 
 pub async fn logout() -> LogoutReport {
+    invalidate_refresh();
     let oauth_client_id = oauth_client_id();
     // The protocol hard-logout is authoritative for the account grant and
     // Principal-side device session. It runs before the standalone OAuth

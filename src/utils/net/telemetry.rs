@@ -148,7 +148,7 @@ pub fn report_http_error(path: &str, error: &HttpError) {
     let errcode = error
         .body
         .as_ref()
-        .map(|b| b.code.as_str())
+        .map(|b| b.code())
         .unwrap_or("codmin.http_status");
     let event = ErrorEvent {
         errcode,
