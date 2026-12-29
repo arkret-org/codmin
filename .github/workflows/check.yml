@@ -8,6 +8,8 @@ on:
     branches:
       - main
   workflow_dispatch:
+  schedule:
+    - cron: '23 3 * * *'
 
 concurrency:
   group: check-${{ github.ref }}
@@ -87,6 +89,56 @@ jobs:
       - name: cargo clippy (host)
         run: cargo +stable clippy --workspace --all-targets --locked -- -D warnings
 
+  contracts:
+    name: Cross-repository contracts (${{ matrix.repo }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - repo: arkret-rust-sdk
+            package: arkret-http-client
+          - repo: coauth
+            package: coauth-admin-types
+            backend: coauth-backend
+          - repo: coland
+            package: coland-contracts
+            backend: coland-http
+    defaults:
+      run:
+        working-directory: ${{ matrix.repo }}
+    steps:
+      - name: Check out arkret-rust-sdk
+        uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4
+        with:
+          repository: ${{ github.repository_owner }}/arkret-rust-sdk
+          path: arkret-rust-sdk
+          ref: main
+          token: ${{ secrets.CI_REPO_TOKEN || github.token }}
+
+      - name: Check out the consuming repository
+        if: matrix.backend
+        uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4
+        with:
+          repository: ${{ github.repository_owner }}/${{ matrix.repo }}
+          path: ${{ matrix.repo }}
+          ref: main
+          token: ${{ secrets.CI_REPO_TOKEN || github.token }}
+
+      - name: Install stable Rust
+        uses: dtolnay/rust-toolchain@fa04a1451ff1842e2626ccb99004d0195b455a88
+        with:
+          toolchain: stable
+      - name: Check the default dependency graph
+        run: cargo check --locked --lib -p ${{ matrix.package }}
+      - name: Check shared OpenAPI schemas
+        if: matrix.backend
+        run: cargo check --locked --lib -p ${{ matrix.package }} --features openapi
+      - name: Check the consuming backend against the current SDK
+        if: matrix.backend
+        run: cargo check --locked --lib -p ${{ matrix.backend }}
+
   wasm-build:
     name: Glory WASM build (release)
     runs-on: ubuntu-latest
@@ -145,10 +197,19 @@ jobs:
       - name: Check browser application lints
         run: cargo clippy --lib --target wasm32-unknown-unknown --release --locked -- -D warnings
 
+      - name: Run WASM unit tests in headless Chrome
+        env:
+          CARGO_TARGET_WASM32_UNKNOWN_UNKNOWN_RUNNER: wasm-bindgen-test-runner
+          WASM_BINDGEN_TEST_TIMEOUT: "120"
+        run: |
+          chromedriver --version
+          cargo test --locked --target wasm32-unknown-unknown --lib
+
       - name: Locate build artifact
         id: dist
         run: |
           test -f dist/index.html
+          (cd dist && sha256sum -c startup.sha256)
           echo "dir=codmin/dist" >> "$GITHUB_OUTPUT"
 
       - name: Upload web artifact
@@ -189,6 +250,9 @@ jobs:
           node scripts/serve-spa.mjs dist 4173 > serve.log 2>&1 &
           echo $! > serve.pid
           sleep 2
+      - name: Enforce size, request and cold startup budgets
+        run: node scripts/check-startup.cjs dist http://127.0.0.1:4173/
+
       - name: Run Glory migration regressions
         env:
           CODMIN_E2E_BASE_URL: http://127.0.0.1:4173

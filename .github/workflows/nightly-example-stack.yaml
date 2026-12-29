@@ -136,6 +136,10 @@ jobs:
           CODMIN_E2E_BASE_URL: http://localhost:58200
         run: npm run test:smoke -- --reporter=line
 
+      - name: Check proxy routing and cache headers on the running container
+        working-directory: codmin
+        run: python3 examples/check-browser-entry.py
+
       - name: Run Lighthouse budget against example stack
         working-directory: codmin
         run: npm run lhci -- --collect.url=http://localhost:58200/

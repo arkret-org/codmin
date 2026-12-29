@@ -2,6 +2,7 @@
 
 import { createReadStream, existsSync, statSync } from "node:fs";
 import { createServer } from "node:http";
+import { createGzip } from "node:zlib";
 import { extname, join, normalize, resolve, sep } from "node:path";
 
 const root = resolve(process.argv[2] || "dist");
@@ -39,8 +40,20 @@ const server = createServer((req, res) => {
   }
   const file = fileFor(req.url || "/");
   const contentType = types.get(extname(file)) || "application/octet-stream";
-  res.writeHead(200, { "Content-Type": contentType });
-  createReadStream(file).pipe(res);
+  const headers = { "Content-Type": contentType, Vary: "Accept-Encoding" };
+  if (file.endsWith(".wasm") && existsSync(file + ".br")
+      && /(?:^|,)\s*br\s*(?:,|$)/i.test(req.headers["accept-encoding"] || "")) {
+    res.writeHead(200, { ...headers, "Content-Encoding": "br" });
+    if (req.method === "HEAD") return res.end();
+    return createReadStream(file + ".br").pipe(res);
+  }
+  const gzip = /(?:^|,)\s*gzip\s*(?:,|$)/i.test(req.headers["accept-encoding"] || "")
+    && types.has(extname(file)) && statSync(file).size >= 1024;
+  if (gzip) headers["Content-Encoding"] = "gzip";
+  res.writeHead(200, headers);
+  if (req.method === "HEAD") return res.end();
+  const source = createReadStream(file);
+  (gzip ? source.pipe(createGzip()) : source).pipe(res);
 });
 
 server.listen(port, "127.0.0.1", () => {

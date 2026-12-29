@@ -4,8 +4,9 @@ retry?.addEventListener('click', () => window.location.reload());
 
 try {
   // Dynamic import also catches module download failures before WASM initialization.
-  const { default: init } = await import('/pkg/codmin.js');
-  await init();
+  const fingerprint = new URL(import.meta.url).search;
+  const { default: init } = await import('/pkg/codmin.js' + fingerprint);
+  await init({ module_or_path: '/pkg/codmin_bg.wasm' + fingerprint });
   startup?.remove();
 } catch (error) {
   console.error('Arkret Admin could not start', error);

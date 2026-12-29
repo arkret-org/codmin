@@ -20,6 +20,14 @@ validate_origin() {
 COLAND_URL="${COLAND_URL%/}"
 COAUTH_URL="${COAUTH_URL%/}"
 validate_origin "$COLAND_URL" COLAND_URL
+COAUTH_PUBLIC_URL="${COAUTH_PUBLIC_URL%/}"
+if [ -n "$COAUTH_PUBLIC_URL" ]; then
+    validate_origin "$COAUTH_PUBLIC_URL" COAUTH_PUBLIC_URL
+    case "$COAUTH_PUBLIC_URL" in
+        https://*|http://localhost|http://localhost:*|http://127.0.0.1|http://127.0.0.1:*|http://\[::1\]|http://\[::1\]:*) ;;
+        *) echo "COAUTH_PUBLIC_URL requires HTTPS outside loopback" >&2; exit 1 ;;
+    esac
+fi
 if [ -n "$COAUTH_URL" ]; then
     validate_origin "$COAUTH_URL" COAUTH_URL
 fi
@@ -46,10 +54,25 @@ jq -n --arg issuer "$COAUTH_PUBLIC_URL" --arg endpoint "$CODMIN_TELEMETRY_ENDPOI
     > /runtime/config.json
 
 cat > /etc/nginx/conf.d/default.conf <<EOF
+map \$http_accept_encoding \$codmin_br_suffix {
+    default "";
+    "~*(?:^|,)\\s*br\\s*(?:,|\$)" ".br";
+}
+map \$uri \$codmin_encoding {
+    default "";
+    /pkg/codmin_bg.wasm.br br;
+}
+map \$uri \$codmin_vary {
+    default "";
+    /pkg/codmin_bg.wasm "Accept-Encoding";
+    /pkg/codmin_bg.wasm.br "Accept-Encoding";
+}
 map \$uri \$codmin_cache {
+    /pkg/codmin_bg.wasm.br "no-cache";
     default "";
     /config.json "no-store";
     /index.html "no-store";
+    ~*\.(wasm|js|css|png|jpg|ico|svg)\$ "no-cache";
 }
 server {
     resolver ${RESOLVERS} valid=30s;
@@ -60,6 +83,8 @@ server {
     proxy_set_header X-Forwarded-Proto \$scheme;
     proxy_set_header X-Forwarded-Host \$host;
     add_header Cache-Control \$codmin_cache always;
+    add_header Content-Encoding \$codmin_encoding;
+    add_header Vary \$codmin_vary;
     listen ${CODMIN_PORT};
     server_name _;
     root /usr/share/nginx/html;
@@ -72,6 +97,7 @@ server {
     proxy_ssl_trusted_certificate ${CODMIN_UPSTREAM_CA_FILE};
 
     gzip on;
+    gzip_vary on;
     gzip_min_length 1024;
     gzip_types application/wasm application/javascript text/css application/json image/svg+xml;
 
@@ -90,13 +116,24 @@ server {
         alias /runtime/config.json;
     }
 
-    # Healthz actually serves index.html so liveness fails (503) when the
-    # wasm bundle disappears from disk, instead of nginx happily returning
-    # a static 'ok' over an empty document root. wget --spider only checks
-    # the status line so the response body is not transferred.
     location = /healthz {
         access_log off;
-        try_files /index.html =503;
+        if (!-f /runtime/config.json) { return 503; }
+EOF
+(
+    cd /usr/share/nginx/html
+    test -s startup.sha256
+    sha256sum -c startup.sha256 >/dev/null
+    while read -r checksum asset; do
+        case "$asset" in
+            ''|/*|*..*|*[!A-Za-z0-9_./-]*) echo "Invalid asset path" >&2; exit 1 ;;
+        esac
+        printf '        if (!-f $document_root/%s) { return 503; }\n' "$asset"
+    done < startup.sha256
+) >> /etc/nginx/conf.d/default.conf
+cat >> /etc/nginx/conf.d/default.conf <<EOF
+        default_type text/plain;
+        return 200 "ok\n";
     }
 
     location = /healthz/deep {
@@ -113,7 +150,11 @@ server {
     }
 
     # Account logout ends the Station device session.
-    location = /_arkret/gate/account/logout { proxy_pass \$coland_backend; }
+    location = /_arkret/gate/account/logout {
+        if (\$http_x_arkret_request_id = "") { return 403; }
+        proxy_pass \$coland_backend;
+    }
+    location = /oauth/callback { try_files /index.html =404; }
     location ^~ /_arkret/ { proxy_pass \$coland_backend; }
     location ^~ /_coland/ { proxy_pass \$coland_backend; }
     location = /_codmin/upstreams/coland/health { proxy_pass \$coland_backend/health; }
@@ -130,13 +171,26 @@ else
     echo "    location = /_codmin/upstreams/coauth/health { $action }" >> /etc/nginx/conf.d/default.conf
 fi
 
-for route in /auth/ /_arkret/gate/ /_coauth/ /authorize /oauth/ /.well-known/; do
+printf '    location = /authorize { %s }\n' "$action" >> /etc/nginx/conf.d/default.conf
+for route in /oauth/token /oauth/revoke /_coauth/account/auth/logout; do
+    printf '    location = %s { if ($http_x_arkret_request_id = "") { return 403; } %s }\n' "$route" "$action" >> /etc/nginx/conf.d/default.conf
+done
+for route in /auth/ /_arkret/gate/account/ /_coauth/ /oauth/ /.well-known/; do
     printf '    location ^~ %s { %s }\n' "$route" "$action" >> /etc/nginx/conf.d/default.conf
 done
 
 cat >> /etc/nginx/conf.d/default.conf <<EOF
+    location = /pkg/codmin_bg.wasm {
+        types { }
+        default_type application/wasm;
+        gzip_comp_level 6;
+        gzip_vary off;
+        try_files \$uri\$codmin_br_suffix \$uri =404;
+    }
     location ~* \.(wasm|js|css|png|jpg|ico|svg)$ {
-        expires 1y;
+        gzip_comp_level 6;
+        etag on;
+        try_files \$uri =404;
     }
 
     location / {

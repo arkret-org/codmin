@@ -34,7 +34,7 @@ RUN --network=default \
         sleep 10; \
     done; exit 1
 # Build tools and Cargo metadata decoding.
-RUN apt-get update && apt-get install -y python3 && rm -rf /var/lib/apt/lists/*
+RUN apt-get update && apt-get install -y python3 brotli && rm -rf /var/lib/apt/lists/*
 
 
 WORKDIR /workspace

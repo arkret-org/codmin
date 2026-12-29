@@ -12,11 +12,11 @@ the Gitea workflow.
 | Variable | Required | Purpose |
 | --- | --- | --- |
 | `COLAND_URL` | yes | Internal URL for the coland Station upstream. Requests to `/_arkret/` and the `/_coland/admin/` operator surface proxy here. |
-| `COAUTH_URL` | recommended | Internal URL for coauth admin/auth endpoints. Enables `/auth/`, `/_arkret/gate/`, the coauth `/_coauth/admin/*` resource roots, `/authorize`, `/oauth/`, and `/.well-known/` proxy locations. |
-| `COAUTH_PUBLIC_URL` | recommended | Browser-facing coauth origin written to `/config.json` for OAuth2 PKCE redirects. |
+| `COAUTH_URL` | recommended | Internal URL for coauth admin/auth endpoints. Enables `/auth/`, `/_arkret/gate/account/`, the coauth `/_coauth/admin/*` resource roots, `/authorize`, `/oauth/`, and `/.well-known/` proxy locations. |
+| `COAUTH_PUBLIC_URL` | recommended | Browser-facing coauth origin written to `/config.json` for OAuth2 PKCE redirects. Use an HTTPS origin without a path, query or credentials. HTTP is accepted only on localhost, 127.0.0.1 and [::1]. |
 | `CODMIN_PORT` | no | nginx listen port. Defaults to `80`. |
 | `CODMIN_OAUTH_CLIENT_ID` | no | Coauth's registered public client ID (ULID). Written as `oauth_client_id` in `/config.json`. Defaults to `01GFWR28C4KNE04WG3HKXB7C9R`. Register that same ID with the exact Codmin origin's `/oauth/callback` redirect URI. |
-| `CODMIN_TELEMETRY_ENDPOINT` | no | Opt-in browser-error telemetry sink. When set, `/config.json` exposes the URL and `utils::telemetry` POSTs structured (no-PII) error events. Operator must also flip `localStorage.codmin_telemetry_opt_in=1`. |
+| `CODMIN_TELEMETRY_ENDPOINT` | no | Opt-in same-origin path beginning with one slash. Set `localStorage.setItem("codmin_telemetry_opt_in", JSON.stringify("1"))` to enable structured error reports. The browser omits credentials and aborts after five seconds. |
 
 ## Port / Path Routing Table
 
@@ -33,19 +33,31 @@ CSP header and the routing table below.
 | Browser path | Upstream | Notes |
 | --- | --- | --- |
 | `/` (SPA fall-through) | codmin nginx | Serves `index.html`; SPA router takes over. |
-| `/healthz` | codmin nginx | Static liveness probe — serves `index.html` so missing bundle returns 503. |
+| `/healthz` | codmin nginx | Startup verifies the generated SHA-256 manifest. Keep `startup.sha256` with the matching release. Subsequent probes return 503 if the runtime config or a listed file disappears. Content is only checked on startup. |
 | `/healthz/deep` | codmin nginx → `${COLAND_URL}/readyz` | Readiness probe; returns 503 if coland is unreachable within 2s. |
 | `/_codmin/upstreams/coauth/health` | `${COAUTH_URL}/health` | Authority status, or 503 when unconfigured. |
-| `/config.json` | codmin nginx | Runtime config rendered at boot from env. |
+| `/config.json` | codmin nginx | Runtime config rendered at boot from env. Both config and index use `no-store`. |
 | `/_arkret/self/events/` | `${COLAND_URL}` | Event ingestion. |
 | `/_arkret/self/sync/` | `${COLAND_URL}` | Sync long-poll. |
 | `/_arkret/find/directory/` | `${COLAND_URL}` | Directory queries. |
 | `/_arkret/` (other trust circles) | `${COLAND_URL}` | Remaining self/root/find/peer/open/edge surface. |
 | coauth `/_coauth/admin/*` resource roots (accounts, claims, oauth-sessions, personal-sessions, upstream-oauth-*, user-registration-tokens, connector-health, notification-*, audit-feed, bridge) | `${COAUTH_URL}` | coauth admin endpoints (RBAC enforced server-side); longest-prefix match wins over coland. |
 | `/_coland/` and `/_codmin/upstreams/coland/health` | `${COLAND_URL}` | Station administration, self policies, root identity recovery policies and health. |
-| `/auth/` and `/_arkret/gate/` | `${COAUTH_URL}` | Token + session endpoints. |
-| `/authorize`, `/oauth/`, `/.well-known/` | `${COAUTH_URL}` | OAuth2 PKCE strand + discovery. |
-| `*.wasm`, `*.js`, `*.css`, images | codmin nginx (`Cache-Control: public, immutable`) | Bundle assets. |
+| `/auth/` and `/_arkret/gate/account/` | `${COAUTH_URL}` | Account Authority endpoints. The exact Station logout path is handled separately. |
+| `/authorize`, `/oauth/`, `/.well-known/` | `${COAUTH_URL}` | OAuth2 PKCE and discovery. The exact /oauth/callback serves the SPA. Token, revoke and logout requests require X-Arkret-Request-Id at this proxy. |
+| `*.wasm`, `*.js`, `*.css`, images | codmin nginx (`Cache-Control: no-cache`) | Revalidate with ETags. Release startup URLs include a content fingerprint. |
+
+Release packaging precompresses WASM when the Brotli CLI or Node is
+available. The image builder supplies the CLI. Keep the WASM file and its
+Brotli representation together. Nginx negotiates Brotli, gzip and identity
+on the same URL, varying the response by Accept-Encoding. Serve the emitted
+index unchanged to preserve the matching startup URLs.
+
+The exact `/_arkret/gate/account/logout` path goes to Coland. The proxy
+forwards requests and cannot create a DPoP proof from a browser cookie.
+Verify the deployed authorization path for `/_coland/admin/viewer` and
+Station logout before relying on a browser session. Keep the request-ID
+checks at the browser entry point and restrict credentialed CORS.
 
 When `floria` (E2EE / matrix bridge) or `flagon` (developer
 console) are fronted alongside codmin, the recommended pattern is a

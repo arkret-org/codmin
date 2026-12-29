@@ -146,7 +146,7 @@ Required and optional environment variables:
 | Variable | Required | Purpose |
 | --- | --- | --- |
 | `COLAND_URL` | yes | Internal URL of the coland Station reached by the proxy. |
-| `COAUTH_URL` | recommended | Internal URL of the coauth admin service. Enables the `/auth/`, `/_arkret/gate/`, `/_coauth/*`, `/authorize`, `/oauth/`, and `/.well-known/` proxy locations. |
+| `COAUTH_URL` | recommended | Internal URL of the coauth admin service. Enables the `/auth/`, `/_arkret/gate/account/` (except Station logout), `/_coauth/*`, `/authorize`, `/oauth/`, and `/.well-known/` proxy locations. |
 | `COAUTH_PUBLIC_URL` | recommended | Browser-facing coauth origin. Written to `/config.json` for the OAuth2 PKCE redirect. |
 | `CODMIN_PORT` | no | nginx listen port (default `80`). |
 

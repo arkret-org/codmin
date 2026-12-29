@@ -15,7 +15,7 @@
     "test:a11y": "node scripts/test-migration.cjs --grep accessibility",
     "test:keyboard": "node scripts/test-migration.cjs --grep keyboard",
     "test:rtl": "node scripts/test-migration.cjs --grep RTL",
-    "lhci": "lhci autorun --config=./lighthouserc.json",
+    "lhci": "node scripts/lighthouse.cjs",
     "test:migration": "node scripts/test-migration.cjs",
     "test:layout": "node scripts/test-migration.cjs --layout"
   },
