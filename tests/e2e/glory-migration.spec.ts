@@ -1,3 +1,4 @@
+import { findDevice } from './device-page';
 import AxeBuilder from '@axe-core/playwright';
 import { layoutIds, setupLayout } from './layout-fixtures';
 import { expect, test, Page, type Response } from '@playwright/test';
@@ -148,6 +149,22 @@ test('account search resets the cursor and pagination keeps the selected filter'
   expect(errors).toEqual([]);
 });
 
+test('device lookup rejects a foreign account and a repeated cursor before revocation', async ({ page }) => {
+  await setup(page);
+  let requests = 0;
+  let writes = 0;
+  await page.route(url => url.pathname === `/_coauth/admin/accounts/${accountId}/devices`, route => {
+    requests++;
+    return route.fulfill({ json: { data: [{ ...device, account_id: 'other-account' }], next_cursor: 'same' } });
+  });
+  page.on('request', request => {
+    if (request.method() === 'POST' && new URL(request.url()).pathname.endsWith('/revoke')) writes++;
+  });
+  await expect(findDevice(page, '', accountId, deviceId)).rejects.toThrow('Target device missing or cursor repeated');
+  expect(requests).toBe(2);
+  expect(writes).toBe(0);
+});
+
 test('device revocation requires the phrase and a safe audit reason, prevents duplicate requests and supports retry', async ({ page }) => {
   const errors = await setup(page);
   let revoked = false;
@@ -155,7 +172,17 @@ test('device revocation requires the phrase and a safe audit reason, prevents du
   let completeFirst: (() => void) | undefined;
   const firstRequest = new Promise<void>(resolve => { completeFirst = resolve; });
   const received: unknown[] = [];
-  await page.route(`**/_coauth/admin/accounts/${accountId}/devices`, route => route.fulfill({ json: { data: [{ ...device, revoked_at: revoked ? timestamp : null }] } }));
+  const deviceCursor = 'next/+page=';
+  await page.route(url => url.pathname === `/_coauth/admin/accounts/${accountId}/devices`, route => {
+    expect(route.request().method()).toBe('GET');
+    const params = new URL(route.request().url()).searchParams;
+    expect(params.get('limit')).toBe('25');
+    if (!params.has('cursor')) {
+      return route.fulfill({ json: { data: [{ ...device, id: 'device-other' }], next_cursor: deviceCursor } });
+    }
+    expect(params.get('cursor')).toBe(deviceCursor);
+    return route.fulfill({ json: { data: [{ ...device, revoked_at: revoked ? timestamp : null }] } });
+  });
   await page.route(`**/_coauth/admin/accounts/${accountId}/devices/${deviceId}/revoke`, async route => {
     mutations++; received.push(route.request().postDataJSON());
     expect(route.request().headers()['idempotency-key']).toBeTruthy();
@@ -167,7 +194,7 @@ test('device revocation requires the phrase and a safe audit reason, prevents du
     return route.fulfill({ json: { device: { ...device, revoked_at: timestamp }, revoked_session_grants: 2 } });
   });
   try {
-    await page.goto(`/coauth/accounts/${accountId}/devices`);
+    await findDevice(page, '', accountId, deviceId);
     const form = await openAction(page, 'Revoke');
     const submit = form.getByRole('button', { name: 'Revoke', exact: true });
     await expect(submit).toBeDisabled();
@@ -193,6 +220,8 @@ test('device revocation requires the phrase and a safe audit reason, prevents du
     await submit.click();
     await expect.poll(() => mutations).toBe(2);
     await expect(submit).toHaveCount(0);
+    await expect(page.getByText(deviceId, { exact: true })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Revoke', exact: true })).toHaveCount(0);
     expect(received).toEqual([{ reason: 'SEC-1234 recovery' }, { reason: 'SEC-1234 recovery' }]);
     expect(errors).toEqual([]);
   } finally { completeFirst!(); }
@@ -448,9 +477,8 @@ for (const developmentMode of [true, false]) {
     page.on('response', recordDescribe);
     try {
       await visitLoadedLayoutRoute(page, '/');
-      // The header and Dashboard each own a Describe resource. Both responses
-      // must finish before a negative assertion can observe the header.
-      await expect.poll(() => describeResponses.length).toBe(2);
+      // Both consumers share the initial Describe response.
+      await expect.poll(() => describeResponses.length).toBe(1);
       for (const response of describeResponses) {
         expect(response.status()).toBe(200);
         expect(await response.finished()).toBeNull();
@@ -464,6 +492,7 @@ for (const developmentMode of [true, false]) {
       const banner = header.locator('.development-banner');
       if (developmentMode) await expect(banner).toBeVisible();
       else await expect(banner).toHaveCount(0);
+      expect(describeResponses).toHaveLength(1);
       expect(fixture).toEqual([]);
     } finally {
       page.off('response', recordDescribe);
@@ -492,4 +521,83 @@ test('keyboard Tab reaches the actual device revoke control and Enter opens its 
   await dialog.getByRole('button', { name: 'Close', exact: true }).click();
   await expect(trigger).toBeFocused();
   expect(fixture).toEqual([]);
+});
+
+test('authenticated boot waits for fresh configuration and shares the initial describe request', async ({ page }) => {
+  const errors = await setup(page);
+  const paths: string[] = [];
+  page.on('request', request => {
+    const path = new URL(request.url()).pathname;
+    if (path === '/config.json' || path.startsWith('/_')) paths.push(path);
+  });
+  await page.route('**/config.json', route => route.fulfill({ json: { coauth_public_url: 'http://auth.example/path' } }), { times: 1 });
+  await page.goto('/');
+  await expect(page.getByRole('status')).toContainText('coauth_public_url');
+  expect(paths).toEqual(['/config.json']);
+  await page.getByRole('button', { name: 'Retry', exact: true }).click();
+  await expect(page.locator('.dashboard-stats')).toBeVisible();
+  expect(paths.filter(path => path === '/_arkret/describe')).toHaveLength(1);
+  expect(errors).toEqual([]);
+});
+
+test('mismatched OAuth nonce refuses the viewer and requests cookie removal', async ({ page }) => {
+  const errors = await setup(page);
+  await page.addInitScript(() => {
+    sessionStorage.setItem('pkce_code_verifier', 'verifier');
+    sessionStorage.setItem('oauth_state', 'expected');
+    sessionStorage.setItem('oauth_nonce', 'original');
+  });
+  const posts: string[] = [];
+  let viewer = false;
+  page.on('request', request => {
+    if (request.url().endsWith('/_coland/admin/viewer')) viewer = true;
+    if (request.method() === 'POST') posts.push(request.headers()['x-arkret-request-id']);
+  });
+  const payload = Buffer.from(JSON.stringify({ nonce: 'different' })).toString('base64url');
+  await page.route('**/oauth/token', route => route.fulfill({ json: { id_token: 'header.' + payload + '.signature' } }));
+  await page.route('**/_arkret/gate/account/logout', route => route.fulfill({ json: { revoked: true } }));
+  await page.route('**/oauth/revoke', route => route.fulfill({ status: 200, body: '' }));
+  await page.route('**/_coauth/account/auth/logout', route => route.fulfill({ json: { status: 'success' } }));
+  await page.goto('/oauth/callback?state=expected&code=test');
+  await expect(page.getByRole('status')).toContainText('OAuth nonce validation failed');
+  expect(viewer).toBe(false);
+  expect(posts).toHaveLength(4);
+  expect(posts.every(Boolean)).toBe(true);
+  expect(await page.evaluate(() => localStorage.getItem('session_active'))).toBeNull();
+  expect(errors).toEqual([]);
+});
+
+test('opted-in same-origin telemetry omits the administrator cookie', async ({ page, baseURL }) => {
+  const errors = await setup(page);
+  await page.context().addCookies([{ name: 'admin_fixture', value: 'private', url: baseURL!, httpOnly: true }]);
+  await page.addInitScript(() => localStorage.setItem('codmin_telemetry_opt_in', JSON.stringify('1')));
+  await page.route('**/config.json', route => route.fulfill({
+    json: { coauth_public_url: baseURL, telemetry_endpoint: '/test-telemetry' },
+  }));
+  await page.route('**/_coland/admin/viewer', route => route.fulfill({ status: 503, json: {} }));
+  await page.route('**/test-telemetry', route => route.fulfill({ status: 204 }));
+  const viewer = page.waitForRequest('**/_coland/admin/viewer');
+  const telemetry = page.waitForRequest('**/test-telemetry');
+  await page.goto('/');
+  expect(await (await viewer).headerValue('cookie')).toContain('admin_fixture=private');
+  const event = await telemetry;
+  expect(event.method()).toBe('POST');
+  expect(await event.headerValue('cookie')).toBeNull();
+  expect(event.postDataJSON()).toMatchObject({ path: '/_coland/admin/viewer', status: 503 });
+  expect(errors).toEqual([]);
+});
+
+test('an anonymous visit mounts login without reloading the WASM bundle or configuration', async ({ page }) => {
+  const paths: string[] = [];
+  await page.route('**/config.json', route => route.fulfill({
+    json: { coauth_public_url: new URL(route.request().url()).origin },
+  }));
+  page.on('request', request => paths.push(new URL(request.url()).pathname));
+  await page.goto('/');
+  await expect(page).toHaveURL(/\/login$/);
+  await expect(page.getByRole('button', { name: /sign in/i })).toBeEnabled();
+  for (const path of ['/config.json', '/pkg/codmin_bg.wasm']) {
+    expect(paths.filter(value => value === path)).toHaveLength(1);
+  }
+  expect(paths).not.toContain('/_coland/admin/viewer');
 });

@@ -3,6 +3,7 @@ use super::*;
 async fn send_credentialed_empty_post(path: &str) -> Result<TextResponse, HttpError> {
     let deadline = crate::utils::net::deadline::RequestDeadline::new(15_000).map_err(make_err)?;
     let response = Request::post(path)
+        .header(HEADER_REQUEST_ID, &generate_request_id())
         .abort_signal(Some(&deadline.signal()))
         .header("Accept", "application/json")
         .credentials(RequestCredentials::Include)

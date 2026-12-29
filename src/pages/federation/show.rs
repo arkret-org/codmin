@@ -29,7 +29,6 @@ pub fn page(scope: &Scope, theme: sapid::Theme, operation_id: String) -> impl Wi
                     ("federation.created_at", row.created_at_display()),
                 ],
             ),
-            ui::technical_details(theme.clone(), "federation-technical", &row),
             p::card(
                 theme.clone(),
                 "federation.operation_info",
@@ -44,6 +43,7 @@ pub fn page(scope: &Scope, theme: sapid::Theme, operation_id: String) -> impl Wi
                     ("federation.created_at", row.created_at_display()),
                 ],
             ),
+            ui::technical_details(theme.clone(), "federation-technical", row),
         ])
     })
 }

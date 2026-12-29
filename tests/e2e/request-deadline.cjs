@@ -60,13 +60,14 @@ const server = http.createServer(async (req, res) => {
             localStorage.setItem('token_expires_at_ms', JSON.stringify('0'));
           });
           await page.goto(origin + '/');
-          await page.getByText('Admin check failed', { exact: true }).waitFor({ timeout: 23_000 });
+          await page.getByText(/^Admin check failed: .+/).waitFor({ timeout: 23_000 });
           assert.equal(active.viewerRequests, 1, 'admin request continues after the refresh deadline');
           assert.equal(await page.getByRole('button', { name: 'Retry', exact: true }).isEnabled(), true);
         } else if (flow === 'exchange') {
           await page.addInitScript(() => {
             sessionStorage.setItem('pkce_code_verifier', 'test-verifier');
             sessionStorage.setItem('oauth_state', 'test-state');
+            sessionStorage.setItem('oauth_nonce', 'test-nonce');
           });
           await page.goto(origin + '/oauth/callback?code=test-code&state=test-state');
           await page.getByRole('status').waitFor({ timeout: 23_000 });

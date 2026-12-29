@@ -11,9 +11,9 @@ pub fn page(scope: &Scope, theme: sapid::Theme) -> impl Widget + use<> {
         vec![],
         |q| async move {
             let response = crate::api::service_routes::list_service_routes(q.cursor(), 25).await?;
-            let rows = response.routes.clone();
+            let rows = std::rc::Rc::new(response.routes);
             Ok(Document::default()
-                .section("Service routes", &response.routes)?
+                .section("Service routes", &rows)
                 .next(response.next_cursor)
                 .view(move |_, theme| {
                     p::table(

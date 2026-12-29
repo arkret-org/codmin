@@ -365,6 +365,7 @@ dependencies = [
  "coauth-data-model",
  "serde",
  "serde_json",
+ "url",
 ]
 
 [[package]]
@@ -406,6 +407,7 @@ dependencies = [
  "sapid",
  "serde",
  "serde_json",
+ "url",
  "urlencoding",
  "wasm-bindgen",
  "wasm-bindgen-futures",
@@ -421,6 +423,7 @@ dependencies = [
  "arkret-identifiers",
  "arkret-models-applet",
  "arkret-models-crypto",
+ "arkret-models-discovery",
  "arkret-models-kernel",
  "arkret-wire",
  "serde",
@@ -2099,6 +2102,7 @@ dependencies = [
  "idna",
  "percent-encoding",
  "serde",
+ "serde_derive",
 ]
 
 [[package]]

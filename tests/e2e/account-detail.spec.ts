@@ -25,7 +25,7 @@ function gate() {
   return { pending, release };
 }
 
-test('account profile precedes secondary requests and survives a real history timeout', async ({ page }) => {
+test('account profile loads alongside bindings and risk and survives a real history timeout', async ({ page }) => {
   test.setTimeout(85_000);
   const errors = await setupLayout(page);
   const paths = requests(page);
@@ -41,7 +41,8 @@ test('account profile precedes secondary requests and survives a real history ti
   }, { times: 1 });
 
   await page.goto(account());
-  await expect.poll(() => paths.slice()).toEqual([api + id]);
+  await expect.poll(() => paths.slice().sort()).toEqual([api + id, api + id + '/dids', api + id + '/risk-action/current']);
+  await expect(page.locator('.account-display-name')).toHaveCount(0);
   profile.release();
   await expect(page.locator('.account-display-name')).toHaveText('Alice');
   await expect(page.locator('.risk-workflow-summary')).toContainText('proposed');

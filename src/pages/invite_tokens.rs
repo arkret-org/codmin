@@ -11,9 +11,9 @@ pub fn page(scope: &Scope, theme: sapid::Theme) -> impl Widget + use<> {
         vec![],
         |q| async move {
             let response = crate::api::invite_tokens::list_invite_tokens(q.page, 25).await?;
-            let rows = response.data.clone();
+            let rows = std::rc::Rc::new(response.data);
             Ok(Document::default()
-                .section("Invite tokens", &response.data)?
+                .section("Invite tokens", &rows)
                 .next(response.next_cursor)
                 .numeric(q.page, 25, response.total)
                 .view(move |_, theme| {

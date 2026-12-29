@@ -10,7 +10,7 @@
 //! * `errcode` (e.g. `capability_denied`)
 //! * `status` HTTP status code
 //! * `request_id` from the `X-Arkret-Request-Id` header
-//! * `path` (the request path, query string stripped)
+//! * `path` (a fixed route template without parameter values)
 //! * `ts` ISO-8601 timestamp
 //!
 //! Operators can correlate `request_id` with coland / coauth structured
@@ -66,32 +66,15 @@ fn allow_send() -> bool {
 
 /// localStorage key for the operator opt-in flag.
 const OPT_IN_KEY: &str = "codmin_telemetry_opt_in";
-/// localStorage key for the runtime telemetry endpoint URL. Populated
-/// at boot from `/config.json#telemetry_endpoint`. May be unset.
-const ENDPOINT_KEY: &str = "codmin_telemetry_endpoint";
-
-/// Set the endpoint URL. CSP keeps `connect-src` on `'self'`, so only
-/// same-origin absolute paths are accepted.
-pub fn set_endpoint(url: &str) {
-    let endpoint = url.trim();
-    if endpoint.is_empty()
-        || !endpoint.starts_with('/')
-        || endpoint.starts_with("//")
-        || endpoint.contains("://")
-    {
-        storage::remove_item(ENDPOINT_KEY);
-    } else {
-        storage::set_item(ENDPOINT_KEY, endpoint);
-    }
-}
-
-/// Returns `true` when the operator opted into telemetry AND a runtime
-/// endpoint is configured.
-pub fn is_enabled() -> bool {
-    storage::get_item(OPT_IN_KEY).as_deref() == Some("1")
-        && storage::get_item(ENDPOINT_KEY)
-            .map(|s| !s.is_empty())
-            .unwrap_or(false)
+fn endpoint() -> Option<&'static str> {
+    let path = super::config::deployment()?.telemetry_endpoint.trim();
+    (storage::get_item(OPT_IN_KEY).as_deref() == Some("1")
+        && path.starts_with('/')
+        && !path.starts_with("//")
+        && !path.contains('\\')
+        && !path.contains("://")
+        && !path.chars().any(char::is_control))
+    .then_some(path)
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -99,31 +82,100 @@ struct ErrorEvent<'a> {
     errcode: &'a str,
     status: u16,
     request_id: Option<&'a str>,
-    path: String,
+    path: &'static str,
     ts: String,
 }
 
-/// Reduce a concrete request URL to a low-cardinality, PII-free path
-/// template for telemetry.
-///
-/// 1. Strips the query string + fragment (cursor tokens / filter values count as PII).
-/// 2. Templates inline id segments to `{id}`. Our REST paths embed actor / account / realm / handle
-///    ids directly in the path (e.g. `/_coland/admin/accounts/01HXY.../dids/did:web:x`), and those
-///    ids — ULIDs, numeric ids, DIDs — are identifying. A segment is treated as an id when it
-///    contains a `:` (DID / `ak:` ref), starts with a digit (ULID / numeric id), or is an overly
-///    long opaque token. Static words like `api`, `v1`, `accounts` are preserved.
-fn redact_path(url: &str) -> String {
-    let path = url.split('?').next().unwrap_or(url);
-    let path = path.split('#').next().unwrap_or(path);
-    path.split('/')
-        .map(|seg| {
-            let is_id = seg.contains(':')
-                || seg.chars().next().is_some_and(|c| c.is_ascii_digit())
-                || seg.len() > 24;
-            if is_id { "{id}" } else { seg }
+/// Only constants can leave the client. Unknown routes never contribute
+/// user-controlled segments, including short names or percent-encoded IDs.
+fn redact_path(url: &str) -> &'static str {
+    const ROUTES: &[&str] = &[
+        "/_arkret/describe",
+        "/_arkret/open/realm-authority-bundles/resolve",
+        "/_codmin/upstreams/coland/health",
+        "/_codmin/upstreams/coauth/health",
+        "/_coland/admin/viewer",
+        "/_coland/admin/server/info",
+        "/_coland/admin/server/stats",
+        "/_coland/admin/server/status",
+        "/_coland/admin/actors",
+        "/_coland/admin/actors/{id}",
+        "/_coland/admin/audit",
+        "/_coland/admin/capabilities",
+        "/_coland/admin/devices",
+        "/_coland/admin/federation",
+        "/_coland/admin/handles",
+        "/_coland/admin/handles/{id}",
+        "/_coland/admin/handles/{id}/audit",
+        "/_coland/admin/handles/{id}/reassign",
+        "/_coland/admin/handles/{id}/revoke",
+        "/_coland/admin/invite-tokens",
+        "/_coland/admin/key-backups",
+        "/_coland/admin/media",
+        "/_coland/admin/media/by-actor",
+        "/_coland/admin/media/statistics",
+        "/_coland/admin/realms",
+        "/_coland/admin/realms/{id}",
+        "/_coland/admin/realms/{id}/links",
+        "/_coland/admin/realms/{id}/media-service",
+        "/_coland/admin/realms/{id}/organizations",
+        "/_coland/admin/service-routes",
+        "/_coland/admin/service-routes/{id}/{id}",
+        "/_coland/admin/spaces",
+        "/_coland/admin/spaces/{id}",
+        "/_coland/self/policies",
+        "/_coland/self/policies/{id}",
+        "/_coland/self/recovery-policies",
+        "/_coauth/account/integration/describe",
+        "/_coauth/admin/accounts",
+        "/_coauth/admin/accounts/{id}",
+        "/_coauth/admin/accounts/{id}/claims",
+        "/_coauth/admin/accounts/{id}/devices",
+        "/_coauth/admin/accounts/{id}/devices/{id}/revoke",
+        "/_coauth/admin/accounts/{id}/dids",
+        "/_coauth/admin/accounts/{id}/dids/{id}",
+        "/_coauth/admin/accounts/{id}/disable",
+        "/_coauth/admin/accounts/{id}/risk-action",
+        "/_coauth/admin/accounts/{id}/risk-action/current",
+        "/_coauth/admin/accounts/{id}/risk-action/history",
+        "/_coauth/admin/accounts/{id}/risk-action/{id}/execute",
+        "/_coauth/admin/audit-feed",
+        "/_coauth/admin/bridge/describe",
+        "/_coauth/admin/claims/{id}/revoke",
+        "/_coauth/admin/connector-health",
+        "/_coauth/admin/notification-channels",
+        "/_coauth/admin/notification-templates",
+        "/_coauth/admin/oauth-sessions",
+        "/_coauth/admin/oauth-sessions/{id}/finish",
+        "/_coauth/admin/organizations/{id}",
+        "/_coauth/admin/personal-sessions",
+        "/_coauth/admin/personal-sessions/{id}/regenerate",
+        "/_coauth/admin/personal-sessions/{id}/revoke",
+        "/_coauth/admin/upstream-oauth-links",
+        "/_coauth/admin/upstream-oauth-links/{id}",
+        "/_coauth/admin/upstream-oauth-providers",
+        "/_coauth/admin/upstream-oauth-providers/{id}",
+        "/_coauth/admin/upstream-oauth-providers/{id}/{action}",
+        "/_coauth/admin/user-registration-tokens",
+        "/_coauth/admin/user-registration-tokens/{id}/revoke",
+    ];
+    let path = url.split(['?', '#']).next().unwrap_or_default();
+    ROUTES
+        .iter()
+        .copied()
+        .find(|template| {
+            let mut actual = path.split('/');
+            template.split('/').all(|part| {
+                actual.next().is_some_and(|value| {
+                    if part.starts_with('{') {
+                        !value.is_empty()
+                    } else {
+                        part == value
+                    }
+                })
+            }) && actual.next().is_none()
         })
-        .collect::<Vec<_>>()
-        .join("/")
+        .unwrap_or("/unknown")
 }
 
 /// Fire-and-forget POST of an error event. No-op when telemetry is
@@ -133,12 +185,8 @@ fn redact_path(url: &str) -> String {
 /// error body, or anything that could carry credentials. Only the
 /// fields documented on [`ErrorEvent`] are emitted.
 pub fn report_http_error(path: &str, error: &HttpError) {
-    if !is_enabled() {
+    let Some(endpoint) = endpoint() else {
         return;
-    }
-    let endpoint = match storage::get_item(ENDPOINT_KEY) {
-        Some(e) if !e.is_empty() => e,
-        _ => return,
     };
     // Bound error storms: drop the event when the window is saturated.
     if !allow_send() {
@@ -166,7 +214,13 @@ pub fn report_http_error(path: &str, error: &HttpError) {
     wasm_bindgen_futures::spawn_local(async move {
         // Telemetry MUST never break the UI: if the request builder
         // fails, drop the event silently rather than panicking.
-        if let Ok(req) = gloo_net::http::Request::post(&endpoint)
+        let Ok(deadline) = super::deadline::RequestDeadline::new(5_000) else {
+            return;
+        };
+        if let Ok(req) = gloo_net::http::Request::post(endpoint)
+            .mode(web_sys::RequestMode::SameOrigin)
+            .credentials(web_sys::RequestCredentials::Omit)
+            .abort_signal(Some(&deadline.signal()))
             .header("Content-Type", "application/json")
             .body(body)
         {
@@ -189,9 +243,20 @@ mod tests {
 
     #[test]
     fn redact_path_strips_query_and_fragment() {
-        assert_eq!(redact_path("/_arkret/self/x?cursor=c1"), "/_arkret/self/x");
-        assert_eq!(redact_path("/_arkret/self/x"), "/_arkret/self/x");
-        assert_eq!(redact_path("/_arkret/self/x?q=1#frag"), "/_arkret/self/x");
+        assert_eq!(
+            redact_path("/_arkret/describe?cursor=c1#fragment"),
+            "/_arkret/describe"
+        );
+        assert_eq!(
+            redact_path("/_coland/admin/handles/al?name=x"),
+            "/_coland/admin/handles/{id}"
+        );
+        assert_eq!(
+            redact_path("/_coland/admin/handles/a%2Fb/audit"),
+            "/_coland/admin/handles/{id}/audit"
+        );
+        assert_eq!(redact_path("/_coland/admin/handles/a/b/audit"), "/unknown");
+        assert_eq!(redact_path("/secret/private"), "/unknown");
     }
 
     #[test]
@@ -199,8 +264,8 @@ mod tests {
         // ULID account id + DID segment → both templated; static words
         // (_coland / admin / accounts / dids) preserved.
         assert_eq!(
-            redact_path("/_coland/admin/accounts/01HXYABCDEF/dids/did:web:alice.example"),
-            "/_coland/admin/accounts/{id}/dids/{id}"
+            redact_path("/_coauth/admin/accounts/01HXYABCDEF/dids/did:web:alice.example"),
+            "/_coauth/admin/accounts/{id}/dids/{id}"
         );
         // Numeric id templated.
         assert_eq!(

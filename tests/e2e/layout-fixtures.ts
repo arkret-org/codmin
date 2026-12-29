@@ -337,7 +337,7 @@ export async function setupLayout(page: Page, { dark = false, language = 'en', d
             retained_superseded_series_ids: [], superseded_retention_revision: '0',
           } }, has_more: false });
     }
-    if (path === '/_coland/root/identity/recovery-policies' && method === 'GET') {
+    if (path === '/_coland/self/recovery-policies' && method === 'GET') {
       const principal = url.searchParams.get('principal_id');
       return reply({ policies: policyRows.filter(row => !principal || row.account_id.principal_id === principal) });
     }
@@ -373,7 +373,18 @@ export async function setupLayout(page: Page, { dark = false, language = 'en', d
     if (path.startsWith('/_coland/admin/actors/') && method === 'GET') return reply(actors.find(row => row.id === path.slice('/_coland/admin/actors/'.length)) || actors[0]);
     if (path === '/_coland/admin/realms' && method === 'GET') return reply(collection(realms));
     if (/^\/_coland\/admin\/realms\/[^/]+$/.test(path) && method === 'GET') return reply(realms.find(row => row.id === path.split('/').at(-1)) || realms[0]);
-    if (path === '/_coland/admin/spaces' && method === 'GET') return reply(collection(spaces));
+    if (path === '/_coland/admin/spaces' && method === 'GET') {
+      const needle = (url.searchParams.get('search') || '').toLowerCase();
+      return reply(collection(spaces.filter(row => [row.id, row.name].some(value => value.toLowerCase().includes(needle)))));
+    }
+    if (path.startsWith('/_coland/admin/spaces/') && method === 'GET') {
+      const id = decodeURIComponent(path.split('/').pop()!);
+      const center = spaces.find(row => row.id === id)!;
+      const node = (row: typeof center) => ({ space_id: row.id, name: row.name, member_count: row.member_count });
+      const parent = spaces.find(row => row.id === center.parent_space_id);
+      return reply({ space_id: id, name: center.name, parent: parent ? node(parent) : null,
+        children: spaces.filter(row => row.parent_space_id === id).map(node) });
+    }
     // Federation detail deliberately scans this same listing (limit=100);
     // coland exposes no per-operation detail endpoint.
     if (path === '/_coland/admin/federation' && method === 'GET') return reply(collection(federation));
@@ -402,7 +413,7 @@ export async function setupLayout(page: Page, { dark = false, language = 'en', d
     ], next_cursor: null, has_more: false });
     if (path.startsWith('/_coland/admin/service-routes/')) return reply({ service_id: layoutIds.station, service_kind: 'station', known: true, method_state: { did: 'did:webvh:z6mkfixturestationa:station.example', method_history_head: 'route-history-1', version_id: 'route-v1', verified_at: recent }, current_route: { did: 'did:webvh:z6mkfixturestationa:station.example', method_history_head: 'route-history-1', version_id: 'route-v1', base_url: 'https://station.example', verified_at: recent }, cache: { verified_at: recent, cache_expires_at: expires, routable_at_observed_at: true }, quarantine: [], quarantine_truncated: false, observed_at: recent, authority: 'verified_method_state' });
     if (path === '/_codmin/upstreams/coauth/health') return reply({ ok: true, service: 'coauth', component_role: 'station_account_authority', owning_station: 'example.org', station_trust: 'ready', pq_hybrid_tls: 'ready', reason: null });
-    if (path === '/_codmin/upstreams/coland/health') return reply({ hardening: { development_mode: false, tls_enabled: true, pq_hybrid_tls_required_group: 'X25519MLKEM768', pq_hybrid_tls_probe_artifact: 'layout-fixture', pq_hybrid_tls_probe_verified: true, csp_header_configured: true, cors_strict: true, secret_manager_in_use: true, log_redaction_enabled: true, admin_auth_mode: 'oidc', rate_limit_enabled: true, provider_credential_rotation: 'automated', checklist_score: 10, checklist_max: 10, warnings: [] } });
+    if (path === '/_codmin/upstreams/coland/health') return reply({ ok: true, service: 'coland', storage: 'postgres', checks: {}, development_mode: false, proof_verifier_mode: 'strict', admin_auth_mode: 'oidc', hardening: { development_mode: false, tls_enabled: true, pq_hybrid_tls_required_group: 'X25519MLKEM768', pq_hybrid_tls_probe_artifact: 'layout-fixture', pq_hybrid_tls_probe_verified: true, csp_header_configured: true, cors_strict: true, secret_manager_in_use: true, log_redaction_enabled: true, admin_auth_mode: 'oidc', rate_limit_enabled: true, provider_credential_rotation: 'automated', checklist_score: 10, checklist_max: 10, warnings: [] } });
     if (path.startsWith('/_')) {
       missing.push(`${method} ${path}`);
       errors.push(`Layout fixture missing: ${method} ${path}`);

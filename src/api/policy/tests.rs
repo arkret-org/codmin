@@ -65,12 +65,7 @@ fn policy_from_document_never_interprets_or_displays_opaque_resource() {
     };
 
     let policy = policy_from_document(doc);
-    assert_eq!(
-        policy.name,
-        "ak:policy:9f18274d-cb85-75eb-9891-eff82acff4c0"
-    );
-    assert_eq!(policy.priority, 0);
-    assert_eq!(policy.description, None);
+    assert_eq!(policy.id, "ak:policy:9f18274d-cb85-75eb-9891-eff82acff4c0");
     assert_eq!(policy.subject_ref.as_deref(), Some("did:web:admin.example"));
     assert!(policy.guardrails.obligations.is_empty());
     let displayed = serde_json::to_string(&policy.rules).unwrap();
@@ -119,7 +114,6 @@ fn management_operator_document_is_read_only() {
 #[test]
 fn upsert_body_preserves_subject_ref_and_deny_effect() {
     let req = CreatePolicyRequest {
-        name: "Targeted deny".to_owned(),
         scope: Some("ak:realm:AcTCbPKkRYcSVLkuEFQjnPuFXfCsFvSRZDAjCsho3_b-".to_owned()),
         subject_ref: Some("did:web:bob.example".to_owned()),
         policy_kind: Some("ak.message.create".to_owned()),
@@ -131,7 +125,6 @@ fn upsert_body_preserves_subject_ref_and_deny_effect() {
             .into(),
         ),
         is_enabled: true,
-        ..Default::default()
     };
 
     let body = upsert_body(
@@ -142,6 +135,7 @@ fn upsert_body_preserves_subject_ref_and_deny_effect() {
     let encoded = serde_json::to_value(body).unwrap();
 
     assert_eq!(encoded["subject_ref"], "did:web:bob.example");
+    assert_eq!(encoded["resource"], json!({}));
     assert_eq!(encoded["effect"], "deny");
     assert_eq!(encoded["actions"], json!(["ak.message.create"]));
 }
@@ -151,7 +145,6 @@ fn upsert_body_rejects_unknown_policy_effect() {
     // `soft_deny` is a Policy Server decision value, not a rule effect —
     // the spec `policy_effect` closed set rejects it.
     let req = CreatePolicyRequest {
-        name: "Bad effect".to_owned(),
         rules: Some(json!({"effect": "soft_deny"}).into()),
         ..Default::default()
     };

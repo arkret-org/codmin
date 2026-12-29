@@ -25,30 +25,7 @@ pub struct CreateUpstreamProviderRequest {
     pub client_id: String,
 }
 
-#[derive(Debug, Clone, Serialize)]
-struct UpstreamProviderRequestBody {
-    #[serde(skip_serializing_if = "Option::is_none")]
-    oidc_issuer_uri: Option<String>,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    human_name: Option<String>,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    brand_name: Option<String>,
-    scope: String,
-    token_endpoint_auth_method: String,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    token_endpoint_signing_alg: Option<String>,
-    id_token_signed_response_alg: String,
-    fetch_userinfo: bool,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    userinfo_signed_response_alg: Option<String>,
-    client_id: String,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    client_secret: Option<String>,
-    claims_imports: serde_json::Value,
-    discovery_mode: String,
-    pkce_mode: String,
-    on_backchannel_logout: String,
-}
+use coauth_admin_types::UpstreamProviderRequestBody;
 
 #[derive(Debug, Clone, Serialize)]
 #[non_exhaustive]
@@ -93,6 +70,7 @@ pub async fn create_upstream_provider(
         discovery_mode: "oidc".to_owned(),
         pkce_mode: "auto".to_owned(),
         on_backchannel_logout: "do_nothing".to_owned(),
+        ..Default::default()
     };
     let resp: coauth_admin_types::SingleOutcome<coauth_admin_types::UpstreamOAuthProvider> =
         crate::api::client::api_created(UPSTREAM_OAUTH_PROVIDERS_PATH, Some(&body)).await?;

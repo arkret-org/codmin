@@ -30,12 +30,13 @@ use wasm_bindgen::{JsCast, JsValue};
 use wasm_bindgen_futures::JsFuture;
 use web_sys::RequestCredentials;
 
+use crate::api::client::{HEADER_REQUEST_ID, generate_request_id};
 use crate::utils::net::error::HttpError;
 use crate::utils::security::crypto::{base64url_encode, random_token};
 use crate::utils::storage;
 
 fn oauth_client_id() -> String {
-    urlencoding::encode(&crate::utils::net::session::oauth_client_id()).into_owned()
+    urlencoding::encode(crate::utils::net::session::oauth_client_id()).into_owned()
 }
 const COAUTH_ADMIN_SCOPE: &str = "urn:coauth:admin";
 const ARKRET_ADMIN_SCOPE: &str = "urn:arkret:admin:*";
@@ -181,6 +182,7 @@ async fn read_text_response(response: gloo_net::http::Response) -> Result<TextRe
 async fn send_form_post(url: &str, body: &str) -> Result<TextResponse, HttpError> {
     let deadline = crate::utils::net::deadline::RequestDeadline::new(15_000).map_err(make_err)?;
     let builder = Request::post(url)
+        .header(HEADER_REQUEST_ID, &generate_request_id())
         .abort_signal(Some(&deadline.signal()))
         .header("Content-Type", "application/x-www-form-urlencoded")
         .header("Accept", "application/json")
@@ -217,7 +219,7 @@ struct TokenResponse {
 /// Returns `None` if the token is malformed or has no nonce claim.
 fn extract_unsigned_id_token_nonce(id_token: &str) -> Option<String> {
     let parts: Vec<&str> = id_token.split('.').collect();
-    if parts.len() < 2 {
+    if parts.len() != 3 || parts.iter().any(|part| part.is_empty()) {
         return None;
     }
     let payload_bytes = crate::utils::security::crypto::base64url_decode(parts[1])?;

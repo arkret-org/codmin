@@ -53,11 +53,12 @@ impl Query {
     }
 }
 
+type Section = Rc<dyn Fn() -> Result<Value, HttpError>>;
 type DocumentView = Rc<dyn Fn(&Scope, sapid::Theme) -> View>;
 
 #[derive(Clone, Default)]
 pub struct Document {
-    pub sections: Vec<(String, Value)>,
+    sections: Vec<(String, Section)>,
     pub next_cursor: Option<String>,
     pub numeric: Option<NumericPagination>,
     pub view: Option<DocumentView>,
@@ -82,13 +83,16 @@ impl Document {
     pub fn section(
         mut self,
         title: impl Into<String>,
-        value: &impl Serialize,
-    ) -> Result<Self, HttpError> {
+        rows: &Rc<impl Serialize + 'static>,
+    ) -> Self {
+        let rows = rows.clone();
         self.sections.push((
             title.into(),
-            serde_json::to_value(value).map_err(|e| HttpError::message(e.to_string()))?,
+            Rc::new(move || {
+                serde_json::to_value(rows.as_ref()).map_err(|e| HttpError::message(e.to_string()))
+            }),
         ));
-        Ok(self)
+        self
     }
     pub fn next(mut self, value: Option<String>) -> Self {
         self.next_cursor = value;
@@ -383,7 +387,12 @@ where
                         .on_press(move || {
                             if let Some(Ok(document)) = export_data.data.get_untracked() {
                                 for (name, section) in document.sections {
-                                    export_section(&name, section);
+                                    match section() {
+                                        Ok(value) => export_section(&name, value),
+                                        Err(error) => export_data
+                                            .refresh_error
+                                            .revise(|msg| *msg = error.message),
+                                    }
                                 }
                             }
                         }),

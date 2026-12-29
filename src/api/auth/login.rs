@@ -98,7 +98,6 @@ pub async fn handle_oauth_callback(code: &str, state: Option<&str>) -> Result<()
         session.remove_item(OAUTH_NONCE_KEY).ok();
         return Err(make_err("OAuth state validation failed".into()));
     }
-    // Capture nonce before cleanup; any id_token echo is diagnostic only.
     let expected_nonce = session.get_item(OAUTH_NONCE_KEY).ok().flatten();
     session.remove_item(PKCE_VERIFIER_KEY).ok();
     session.remove_item(OAUTH_STATE_KEY).ok();
@@ -109,6 +108,9 @@ pub async fn handle_oauth_callback(code: &str, state: Option<&str>) -> Result<()
         format!("{origin}/oauth/callback")
     };
 
+    let expected_nonce = expected_nonce
+        .filter(|n| !n.is_empty())
+        .ok_or_else(|| make_err("Missing OAuth nonce".into()))?;
     let form_body = format!(
         "grant_type=authorization_code\
          &code={}\
@@ -138,35 +140,18 @@ pub async fn handle_oauth_callback(code: &str, state: Option<&str>) -> Result<()
     let token_resp: TokenResponse =
         serde_json::from_str(&response.text).map_err(|e| make_err(e.to_string()))?;
 
-    // The bearer session is established by coauth's token endpoint and
-    // then confirmed through `get_viewer()` below. This SPA does not
-    // verify id_token signatures, so id_token claims are never used as
-    // authorization input. When an id_token is present, compare its
-    // unsigned nonce only as a diagnostic for provider drift; PKCE and
-    // `state` remain the client-side replay/CSRF controls.
-    if let Some(expected) = &expected_nonce {
-        match &token_resp.id_token {
-            Some(id_token) => match extract_unsigned_id_token_nonce(id_token) {
-                Some(nonce_in_token) if &nonce_in_token == expected => {
-                    log::debug!("OAuth id_token carried the expected nonce");
-                }
-                Some(_) => {
-                    log::warn!(
-                        "OAuth id_token nonce mismatch ignored; id_token is unsigned in the SPA and get_viewer remains authoritative"
-                    );
-                }
-                None => {
-                    log::warn!(
-                        "OAuth id_token carried no readable nonce; id_token is unsigned in the SPA and get_viewer remains authoritative"
-                    );
-                }
-            },
-            None => {
-                log::warn!(
-                    "OAuth token response carried no id_token; PKCE + state remain enforced"
-                );
-            }
-        }
+    // An optional ID token can veto a mismatched exchange. Only the
+    // authenticated viewer response can establish admin access.
+    if let Some(token) = token_resp.id_token.as_deref()
+        && extract_unsigned_id_token_nonce(token).as_ref() != Some(&expected_nonce)
+    {
+        let report = logout().await;
+        let message = if report.local_cookie_cleared() {
+            "OAuth nonce validation failed"
+        } else {
+            "OAuth nonce validation failed. Browser session cleanup was not confirmed."
+        };
+        return Err(make_err(message.to_owned()));
     }
 
     let viewer = crate::api::viewer::get_viewer().await?;

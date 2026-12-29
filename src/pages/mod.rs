@@ -2,6 +2,7 @@ pub mod actors;
 pub mod audit;
 pub mod capabilities;
 pub mod coauth;
+mod cursor;
 pub mod dashboard;
 pub mod devices;
 pub mod federation;

@@ -12,9 +12,9 @@ pub fn page(scope: &Scope, theme: sapid::Theme) -> impl Widget + use<> {
         vec![("actors.search_placeholder", "")],
         |q| async move {
             let response = crate::api::actors::list_actors(q.cursor(), 20, q.field(0)).await?;
-            let rows = response.actors.clone();
+            let rows = std::rc::Rc::new(response.actors);
             Ok(Document::default()
-                .section("Actors", &response.actors)?
+                .section("Actors", &rows)
                 .next(response.next_cursor)
                 .view(move |_, theme| {
                     p::table(

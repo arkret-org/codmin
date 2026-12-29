@@ -57,9 +57,9 @@ pub fn page(scope: &Scope, theme: sapid::Theme) -> impl Widget + use<> {
             vec![("media.search", "")],
             |q| async move {
                 let response = crate::api::media::list_media(q.page, 25, q.field(0)).await?;
-                let rows = response.data.clone();
+                let rows = std::rc::Rc::new(response.data);
                 Ok(Document::default()
-                    .section("Media", &response.data)?
+                    .section("Media", &rows)
                     .next(response.next_cursor)
                     .numeric(q.page, 25, response.total)
                     .view(move |_, theme| {

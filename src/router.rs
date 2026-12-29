@@ -205,18 +205,28 @@ fn preference_confirmation(
     )
 }
 
-pub fn app(_scope: &Scope, theme: sapid::Theme) -> impl Widget + use<> {
+pub fn app(scope: &Scope, theme: sapid::Theme) -> impl Widget + use<> {
     let route = resolve(&current_path());
+    let require_oauth =
+        matches!(route.page, Page::Login | Page::Callback) || !auth::is_authenticated();
+    pages::login::configured(scope, theme.clone(), require_oauth, move |_| {
+        Box::new(configured_app(theme.clone(), route.clone()))
+    })
+}
+
+fn configured_app(theme: sapid::Theme, route: Route) -> impl Widget + use<> {
     widget(move |scope| match route.page {
         Page::Login => pages::login::page(scope, theme.clone()).show_in(scope),
         Page::Callback => pages::oauth_callback::page(scope, theme.clone()).show_in(scope),
         _ if !auth::is_authenticated() => {
-            navigate("/login");
-            sapid::anchor()
-                .theme(theme.clone())
-                .href("/login")
-                .label(t("auth.sign_in"))
-                .show_in(scope)
+            // Keep the validated configuration and WASM instance on first visit.
+            #[cfg(target_arch = "wasm32")]
+            if let Some(window) = web_sys::window() {
+                let _ = window.history().and_then(|history| {
+                    history.replace_state_with_url(&wasm_bindgen::JsValue::NULL, "", Some("/login"))
+                });
+            }
+            pages::login::page(scope, theme.clone()).show_in(scope)
         }
         _ => {
             let live = scope.cage(true);

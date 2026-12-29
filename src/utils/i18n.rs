@@ -79,11 +79,14 @@ static CURRENT_LANG: Cell<Language> = Cell::new({
 /// implementation: the current language first, then an `En` fallback, then the
 /// key itself.
 pub fn t(key: &str) -> String {
+    t_str(key).to_owned()
+}
+
+pub fn t_str(key: &str) -> &str {
     let lang = CURRENT_LANG.with(Cell::get);
     lookup(lang, key)
         .or_else(|| lookup(Language::En, key))
         .unwrap_or(key)
-        .to_string()
 }
 
 pub fn set_language(lang: Language) {
@@ -96,6 +99,7 @@ pub fn current_language() -> Language {
     CURRENT_LANG.with(Cell::get)
 }
 
+#[cfg(target_arch = "wasm32")]
 pub fn sync_document_language() {
     let lang = crate::utils::storage::get_item("language")
         .and_then(|s| Language::from_code(&s))

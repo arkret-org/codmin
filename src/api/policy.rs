@@ -35,8 +35,14 @@ impl PolicyListFilter {
     }
 }
 
-pub async fn list_policies(filter: PolicyListFilter) -> Result<AdminPolicyListOutcome, HttpError> {
-    let owned_query = filter.into_query();
+pub async fn list_policies(
+    filter: PolicyListFilter,
+    cursor: Option<String>,
+) -> Result<AdminPolicyListOutcome, HttpError> {
+    let mut owned_query = filter.into_query();
+    if let Some(cursor) = cursor {
+        owned_query.push(("cursor", cursor));
+    }
     let query = owned_query
         .iter()
         .map(|(key, value)| (*key, value.as_str()))
@@ -50,7 +56,10 @@ pub async fn list_policies(filter: PolicyListFilter) -> Result<AdminPolicyListOu
             .map(policy_from_document)
             .collect(),
         total: None,
-        next_cursor: resp.next_cursor,
+        next: resp.next_cursor.map_or(
+            crate::types::pagination::NextPage::End,
+            crate::types::pagination::NextPage::Cursor,
+        ),
     })
 }
 
@@ -89,7 +98,7 @@ fn upsert_body(
     policy_id: Option<String>,
     req: &CreatePolicyRequest,
 ) -> Result<UpsertPolicyDocumentRequestBody, HttpError> {
-    let (effect, actions, resource, obligations) = payload_parts(req)?;
+    let (effect, actions, obligations) = payload_parts(req)?;
     Ok(UpsertPolicyDocumentRequestBody {
         policy_id,
         scope: req
@@ -109,7 +118,7 @@ fn upsert_body(
             .unwrap_or_else(|| "*".to_string()),
         effect,
         actions,
-        resource,
+        resource: json!({}),
         obligations,
         active: req.is_enabled,
     })
@@ -117,7 +126,7 @@ fn upsert_body(
 
 fn payload_parts(
     req: &CreatePolicyRequest,
-) -> Result<(PolicyEffect, Vec<String>, Value, Vec<Value>), HttpError> {
+) -> Result<(PolicyEffect, Vec<String>, Vec<Value>), HttpError> {
     let rules = req
         .rules
         .as_ref()
@@ -150,12 +159,7 @@ fn payload_parts(
         None => Vec::new(),
         Some(value) => value.as_array().ok_or_else(invalid)?.clone(),
     };
-    let resource = json!({
-        "name": req.name,
-        "description": req.description,
-        "priority": req.priority,
-    });
-    Ok((effect, actions, resource, obligations))
+    Ok((effect, actions, obligations))
 }
 
 fn policy_from_document(doc: AdminPolicyDocument) -> AdminPolicy {
@@ -171,17 +175,13 @@ fn policy_from_document(doc: AdminPolicyDocument) -> AdminPolicy {
     })));
     AdminPolicy {
         opaque_resource: doc.payload.resource,
-        name: doc.policy_id.clone(),
         id: doc.policy_id,
         policy_kind: Some(doc.policy_kind).filter(|s| !s.is_empty()),
-        description: None,
         scope: Some(doc.scope).filter(|s| !s.is_empty()),
         subject_ref: Some(doc.subject_ref).filter(|s| !s.is_empty()),
         rules,
         guardrails,
         is_enabled: doc.active,
-        priority: 0,
-        created_at: None,
         updated_at: Some(arkret_canonical::format_timestamp_canonical(doc.updated_at)),
         safety,
     }

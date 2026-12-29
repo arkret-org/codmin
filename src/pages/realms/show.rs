@@ -11,7 +11,6 @@ pub fn page(scope: &Scope, theme: sapid::Theme, realm_id: String) -> impl Widget
         async move { crate::api::realms::get_realm(&id).await }
     });
     ui::resource_view(scope, theme.clone(), data, move |_, realm| {
-        let technical = ui::technical_details(theme.clone(), "realm-technical", &realm);
         p::stack(vec![
             p::breadcrumb(theme.clone(), "nav.realms", "/realms", &realm.title),
             ui::heading(&realm.title),
@@ -107,7 +106,7 @@ pub fn page(scope: &Scope, theme: sapid::Theme, realm_id: String) -> impl Widget
                 ),
             ]),
             p::description("detail.signed_readonly"),
-            technical,
+            ui::technical_details(theme.clone(), "realm-technical", realm),
         ])
     })
 }

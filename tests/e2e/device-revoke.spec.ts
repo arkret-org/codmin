@@ -1,3 +1,4 @@
+import { findDevice } from './device-page';
 import { test, expect } from '@playwright/test';
 
 const BASE_URL = process.env.CODMIN_E2E_BASE_URL || '';
@@ -5,8 +6,14 @@ const AUTH_STATE = process.env.CODMIN_E2E_AUTH_STATE || '';
 const ACCOUNT_ID = process.env.CODMIN_E2E_ACCOUNT_ID || '';
 const DEVICE_ID = process.env.CODMIN_E2E_DEVICE_ID || '';
 
+test.use({
+  storageState: AUTH_STATE || undefined,
+  trace: 'off',
+  video: 'off',
+  screenshot: 'off',
+});
+
 test.describe('live device revocation with an existing OAuth session', () => {
-  test.use({ storageState: AUTH_STATE || undefined });
   test.describe.configure({ retries: 0 });
   test.skip(!BASE_URL || !AUTH_STATE || !ACCOUNT_ID || !DEVICE_ID,
     'Set CODMIN_E2E_BASE_URL, _AUTH_STATE, _ACCOUNT_ID and _DEVICE_ID for the seeded live stack');
@@ -15,9 +22,7 @@ test.describe('live device revocation with an existing OAuth session', () => {
     test.skip(testInfo.project.name !== 'chromium-desktop', 'Run this destructive live fixture once');
     const reason = `e2e-device-revoke-${Date.now()}`;
     const devicesPath = `/_coauth/admin/accounts/${encodeURIComponent(ACCOUNT_ID)}/devices`;
-    await page.goto(`${BASE_URL}/coauth/accounts/${encodeURIComponent(ACCOUNT_ID)}/devices`);
-    const row = page.getByRole('row').filter({ has: page.getByText(DEVICE_ID, { exact: true }) });
-    await expect(row).toHaveCount(1);
+    const row = await findDevice(page, BASE_URL, ACCOUNT_ID, DEVICE_ID);
     const trigger = row.getByRole('button', { name: /^Revoke$|^撤销$/ }).and(page.locator('[aria-expanded]'));
     await expect(trigger).toBeEnabled();
     await trigger.click();

@@ -14,9 +14,9 @@ pub fn page(scope: &Scope, theme: sapid::Theme) -> impl Widget + use<> {
         vec![("handles.search", "")],
         |q| async move {
             let response = crate::api::handles::list_handles(q.page, 25, q.field(0)).await?;
-            let rows = response.data.clone();
+            let rows = std::rc::Rc::new(response.data);
             Ok(Document::default()
-                .section("Handles", &response.data)?
+                .section("Handles", &rows)
                 .next(response.next_cursor)
                 .numeric(q.page, 25, response.total)
                 .view(move |scope, theme| {

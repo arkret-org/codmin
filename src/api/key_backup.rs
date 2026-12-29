@@ -9,16 +9,10 @@ use crate::api::client::{NO_BODY, api_client, build_url};
 use crate::utils::net::error::HttpError;
 
 // Recovery policy browse is a coland identity extension on the
-// product surface (`/_coland/root/identity/*`); it is NOT a `/_arkret`
+// product surface (`/_coland/self/*`); it is NOT a `/_arkret`
 // protocol operation (the protocol surface only has describe/resolve/
 // document/log/receipts/submit-did-operation/recovery-sessions).
-const RECOVERY_POLICIES_PATH: &str = "/_coland/root/identity/recovery-policies";
-
-#[derive(Debug, Clone, serde::Deserialize)]
-#[serde(deny_unknown_fields)]
-struct RecoveryPoliciesEnvelope {
-    policies: Vec<RecoveryPolicySummary>,
-}
+const RECOVERY_POLICIES_PATH: &str = "/_coland/self/recovery-policies";
 
 /// `GET /_coland/admin/key-backups?series_id=&backup_kind=` — list backup
 /// envelopes grouped by series. Empty `series_id` returns the per-series
@@ -38,7 +32,7 @@ pub async fn list_backups(
     api_client(&url, "GET", NO_BODY).await
 }
 
-/// `GET /_coland/root/identity/recovery-policies` — current recovery policies.
+/// `GET /_coland/self/recovery-policies` — current recovery policies.
 pub async fn list_recovery_policies(
     principal_id: Option<&DidCoreId>,
 ) -> Result<Vec<RecoveryPolicySummary>, HttpError> {
@@ -47,7 +41,8 @@ pub async fn list_recovery_policies(
         parameters.push(("principal_id", principal_id.as_str()));
     }
     let url = build_url(RECOVERY_POLICIES_PATH, &parameters)?;
-    let resp: RecoveryPoliciesEnvelope = api_client(&url, "GET", NO_BODY).await?;
+    let resp: coland_contracts::admin::ColandRecoveryPoliciesOutcome =
+        api_client(&url, "GET", NO_BODY).await?;
     Ok(resp.policies)
 }
 

@@ -1,5 +1,4 @@
 #![allow(clippy::result_large_err)]
-#![cfg_attr(not(target_arch = "wasm32"), allow(dead_code))]
 #[cfg(all(test, target_arch = "wasm32"))]
 wasm_bindgen_test::wasm_bindgen_test_configure!(run_in_browser);
 
@@ -10,6 +9,10 @@ mod components;
 mod logging;
 mod pages;
 mod router;
+
+// Keep the application tree reachable for native lint and SSR builds.
+#[cfg(not(target_arch = "wasm32"))]
+pub use router::app;
 mod types;
 mod utils;
 
@@ -33,10 +36,12 @@ pub fn start() -> Result<(), wasm_bindgen::JsValue> {
     let app = glory::web::launch_with(root, move |scope| router::app(scope, theme))
         .map_err(|err| wasm_bindgen::JsValue::from_str(&err.to_string()))?;
     // Keep application rules after the host's semantic reset in the cascade.
-    if let Some(stylesheet) = document.query_selector("link[href='/app.css']")?
+    if let Some(stylesheet) = document.query_selector("link[href^='/app.css']")?
+        && let Some(reset) = document.query_selector("style[data-gly-base]")?
         && let Some(parent) = stylesheet.parent_node()
     {
-        parent.append_child(&stylesheet)?;
+        // Moving a stylesheet link can cause a second network request.
+        parent.insert_before(&reset, Some(&stylesheet))?;
     }
     APP.with(|slot| *slot.borrow_mut() = Some(app));
     Ok(())

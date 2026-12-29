@@ -12,10 +12,10 @@ pub fn page(scope: &Scope, theme: sapid::Theme) -> impl Widget + use<> {
         vec![("spaces.search_placeholder", "")],
         |q| async move {
             let response = crate::api::spaces::list_spaces(q.cursor(), 25, q.field(0)).await?;
-            let rows = response.data.clone();
+            let rows = std::rc::Rc::new(response.data);
             let total = response.total_count;
             Ok(Document::default()
-                .section("Spaces", &response.data)?
+                .section("Spaces", &rows)
                 .next(response.next_cursor)
                 .view(move |_, theme| {
                     p::stack(vec![

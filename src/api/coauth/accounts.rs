@@ -6,7 +6,7 @@ use coauth_admin_types::{
     AdminAccountAttributes, AdminAccountClaimsOutcome, AdminAccountDidBindingsOutcome,
     AdminBridgeDescribe, IntegrationManifest, SingleOutcome, SingleResource,
 };
-use serde::{Deserialize, Serialize};
+use serde::Serialize;
 
 use super::pagination::get_jsonapi_cursor_page_with_query;
 use crate::api::client::{NO_BODY, api_client};
@@ -48,25 +48,6 @@ pub use coauth_admin_types::{
     AccountRiskActionHistoryOutcome, AccountRiskActionProposalOutcome,
     AccountRiskActionProposalRequestBody, AccountRiskActionTransitionRecord,
 };
-
-#[derive(Debug, Clone, Serialize, Deserialize)]
-#[non_exhaustive]
-pub struct CoauthAccountRiskActionExecute {
-    pub state_record_id: String,
-    pub proposal_id: String,
-    pub account_id: String,
-    pub action: String,
-    pub ticket: Option<String>,
-    pub previous_state: String,
-    pub execution_state: String,
-    pub mutation_kind: String,
-    pub state_revision: u64,
-    pub transition_kind: String,
-    pub executed_at: String,
-    pub execution_note: Option<String>,
-    pub account: coauth_admin_types::SingleOutcome<coauth_admin_types::AdminAccountAttributes>,
-    pub allowed_next_transitions: Vec<String>,
-}
 
 /// Cursor-paginated account list. The caller passes back the opaque
 /// `page[after]` value it received from the prior page's `links.next`.
@@ -182,11 +163,16 @@ pub async fn revoke_account_claim(claim_id: &str, reason: &str) -> Result<(), Ht
     if let Some(key) = crate::utils::destructive_reason::destructive_reason_error(reason, true) {
         return Err(HttpError::message(key));
     }
-    let body = serde_json::json!({"reason":reason.trim()});
-    crate::api::client::api_confirm(&url, "POST", Some(body), |value| {
-        value["id"].is_string() && value["status"] == "revoked"
-    })
-    .await
+    let body = coauth_admin_types::RevokeClaimRequestBody {
+        reason: reason.trim().to_owned(),
+    };
+    let claim: coauth_admin_types::ClaimRecord = api_client(&url, "POST", Some(&body)).await?;
+    if claim.id != claim_id || claim.status != coauth_admin_types::ClaimStatus::Revoked {
+        return Err(HttpError::message(
+            "Claim revocation was not confirmed for the selected claim",
+        ));
+    }
+    Ok(())
 }
 
 pub async fn submit_account_risk_action(
@@ -206,7 +192,7 @@ pub async fn execute_account_risk_action(
     id: &str,
     proposal_id: &str,
     draft: &AccountRiskActionExecuteRequestBody,
-) -> Result<CoauthAccountRiskActionExecute, HttpError> {
+) -> Result<coauth_admin_types::AccountRiskActionExecuteOutcome, HttpError> {
     let url = format!(
         "/_coauth/admin/accounts/{}/risk-action/{}/execute",
         urlencoding::encode(id),

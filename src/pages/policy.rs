@@ -8,13 +8,114 @@ use crate::utils::net::error::HttpError;
 
 pub fn page(scope: &Scope, theme: sapid::Theme) -> impl Widget + use<> {
     let filters = scope.cage(crate::api::policy::PolicyListFilter::default());
-    let data = ui::resource(scope, move || {
-        let filter = filters.get();
-        async move { crate::api::policy::list_policies(filter).await }
-    });
-    let filter_reload = data.clone();
-    let edit_reload = data.clone();
+    let history = super::cursor::PageHistory::new(scope);
     let body_theme = theme.clone();
+    let (table, data) = super::cursor::table(
+        scope,
+        theme.clone(),
+        &[
+            "policy.id",
+            "policy.policy_kind",
+            "policy.scope",
+            "policy.subject",
+            "policy.enabled",
+            "policy.guardrails",
+            "policy.updated_at",
+            "common.actions",
+        ],
+        "policy.no_policies",
+        move |cursor| crate::api::policy::list_policies(filters.get(), cursor),
+        move |scope, policy, reload, mutations| {
+            let guardrails = p::stack(vec![
+                p::badge(
+                    body_theme.clone(),
+                    format!(
+                        "{} {}",
+                        policy.guardrails.obligations.len(),
+                        t("policy.obligations")
+                    ),
+                    "neutral",
+                ),
+                if policy.safety.read_only {
+                    p::badge(body_theme.clone(), t("policy.read_only"), "neutral")
+                } else {
+                    p::plain(t("policy.guardrails_none"))
+                },
+            ]);
+            let mut actions = Vec::<View>::new();
+            if policy.safety.read_only {
+                actions.push(ui::compact_action(
+                    body_theme.clone(),
+                    t("common.view"),
+                    p::stack(vec![
+                        p::plain(
+                            policy
+                                .safety
+                                .read_only_reason
+                                .clone()
+                                .unwrap_or_else(|| t("policy.read_only")),
+                        ),
+                        p::plain(t("policy.typed_evidence_unavailable")),
+                    ]),
+                ));
+            } else {
+                actions.push(ui::compact_action(
+                    body_theme.clone(),
+                    t("common.edit"),
+                    editor(
+                        scope,
+                        body_theme.clone(),
+                        Some(policy.clone()),
+                        &mutations,
+                        reload.clone(),
+                    ),
+                ));
+                let id = policy.id.clone();
+                let reload = reload.clone();
+                actions.push(ui::compact_action(
+                    body_theme.clone(),
+                    t("common.delete"),
+                    ui::action_form_controlled(
+                        scope,
+                        &mutations,
+                        format!("delete-{id}"),
+                        body_theme.clone(),
+                        t("common.delete"),
+                        vec![],
+                        Some(
+                            Danger::new(station::suffix(&id))
+                                .context(&id, "impact.policy_delete", "recovery.recreate")
+                                .without_reason(),
+                        ),
+                        move |_| {
+                            let id = id.clone();
+                            async move { crate::api::policy::delete_policy(&id).await }
+                        },
+                        move || reload.reload(),
+                    ),
+                ));
+            }
+            vec![
+                p::plain(&policy.id),
+                p::plain(p::optional(policy.policy_kind.as_ref())),
+                p::plain(p::optional(policy.scope.as_ref())),
+                p::mono(p::optional(policy.subject_ref.as_ref())),
+                p::badge(
+                    body_theme.clone(),
+                    p::yes(policy.is_enabled),
+                    if policy.is_enabled {
+                        "success"
+                    } else {
+                        "neutral"
+                    },
+                ),
+                guardrails,
+                p::plain(p::optional(policy.updated_at.as_ref())),
+                p::stack(actions),
+            ]
+        },
+        history,
+    );
     col().class("station-page").fill((
         ui::heading(t("policy.title")),
         p::description("policy.subtitle"),
@@ -42,130 +143,27 @@ pub fn page(scope: &Scope, theme: sapid::Theme) -> impl Widget + use<> {
                 });
                 Ok(())
             },
-            move || filter_reload.reload(),
+            move || history.reset(),
         ),
         ui::compact_action(
             theme.clone(),
             t("common.create"),
-            editor(scope, theme.clone(), None, data.clone()),
+            editor(
+                scope,
+                theme.clone(),
+                None,
+                &ui::MutationController::new(scope),
+                data,
+            ),
         ),
-        ui::resource_view(scope, theme, data, move |scope, response| {
-            let rows = response
-                .data
-                .into_iter()
-                .map(|policy| {
-                    let guardrails = p::stack(vec![
-                        p::badge(
-                            body_theme.clone(),
-                            format!(
-                                "{} {}",
-                                policy.guardrails.obligations.len(),
-                                t("policy.obligations")
-                            ),
-                            "neutral",
-                        ),
-                        if policy.safety.read_only {
-                            p::badge(body_theme.clone(), t("policy.read_only"), "neutral")
-                        } else {
-                            p::plain(t("policy.guardrails_none"))
-                        },
-                    ]);
-                    let mut actions = Vec::<View>::new();
-                    if policy.safety.read_only {
-                        actions.push(ui::compact_action(
-                            body_theme.clone(),
-                            t("common.view"),
-                            p::stack(vec![
-                                p::plain(
-                                    policy
-                                        .safety
-                                        .read_only_reason
-                                        .clone()
-                                        .unwrap_or_else(|| t("policy.read_only")),
-                                ),
-                                p::plain(t("policy.typed_evidence_unavailable")),
-                            ]),
-                        ));
-                    } else {
-                        actions.push(ui::compact_action(
-                            body_theme.clone(),
-                            t("common.edit"),
-                            editor(
-                                scope,
-                                body_theme.clone(),
-                                Some(policy.clone()),
-                                edit_reload.clone(),
-                            ),
-                        ));
-                        let id = policy.id.clone();
-                        let reload = edit_reload.clone();
-                        actions.push(ui::compact_action(
-                            body_theme.clone(),
-                            t("common.delete"),
-                            ui::action_form(
-                                scope,
-                                body_theme.clone(),
-                                t("common.delete"),
-                                vec![],
-                                Some(
-                                    Danger::new(station::suffix(&id))
-                                        .context(&id, "impact.policy_delete", "recovery.recreate")
-                                        .without_reason(),
-                                ),
-                                move |_| {
-                                    let id = id.clone();
-                                    async move { crate::api::policy::delete_policy(&id).await }
-                                },
-                                move || reload.reload(),
-                            ),
-                        ));
-                    }
-                    vec![
-                        p::plain(&policy.id),
-                        p::plain(&policy.name),
-                        p::plain(p::optional(policy.policy_kind.as_ref())),
-                        p::plain(p::optional(policy.scope.as_ref())),
-                        p::mono(p::optional(policy.subject_ref.as_ref())),
-                        p::badge(
-                            body_theme.clone(),
-                            p::yes(policy.is_enabled),
-                            if policy.is_enabled {
-                                "success"
-                            } else {
-                                "neutral"
-                            },
-                        ),
-                        p::plain(policy.priority),
-                        guardrails,
-                        p::plain(p::optional(policy.updated_at.as_ref())),
-                        p::stack(actions),
-                    ]
-                })
-                .collect();
-            p::table(
-                body_theme.clone(),
-                &[
-                    "policy.id",
-                    "policy.name",
-                    "policy.policy_kind",
-                    "policy.scope",
-                    "policy.subject",
-                    "policy.enabled",
-                    "policy.priority",
-                    "policy.guardrails",
-                    "policy.updated_at",
-                    "common.actions",
-                ],
-                rows,
-                "policy.no_policies",
-            )
-        }),
+        table,
     ))
 }
 fn editor(
     scope: &Scope,
     theme: sapid::Theme,
     existing: Option<AdminPolicy>,
+    mutations: &ui::MutationController,
     reload: Resource<AdminPolicyListOutcome>,
 ) -> View {
     let initial = existing.clone();
@@ -180,7 +178,7 @@ fn editor(
         .and_then(|policy| policy.rules.as_ref())
         .map(|rules| rules.as_value());
     let rule = |key: &str| rules.and_then(|value| value.get(key));
-    let mut fields = vec![
+    let fields = vec![
         Field::new(
             "kind",
             "Policy kind",
@@ -228,24 +226,17 @@ fn editor(
         )
         .json_array(),
     ];
-    if initial.is_none() {
-        fields.extend([
-            Field::new("name", t("policy.name_input"), ""),
-            Field::new("description", t("policy.description_input"), ""),
-            Field::new("priority", t("policy.priority"), "0").integer(
-                i32::MIN.into(),
-                i32::MAX.into(),
-                false,
-            ),
-        ]);
-    }
     let title = if existing.is_some() {
         t("common.save")
     } else {
         t("common.create")
     };
-    ui::action_form(
+    ui::action_form_controlled(
         scope,
+        mutations,
+        existing
+            .as_ref()
+            .map_or_else(|| "create".to_owned(), |p| format!("edit-{}", p.id)),
         theme,
         title,
         fields,
@@ -268,21 +259,8 @@ fn editor(
                     serde_json::from_str(&values["actions"]).map_err(|_| invalid())?;
                 let obligations: Vec<serde_json::Value> =
                     serde_json::from_str(&values["obligations"]).map_err(|_| invalid())?;
-                let (name, description, priority) = match existing.as_ref() {
-                    Some(policy) => (policy.name.clone(), None, 0),
-                    None => (
-                        values["name"].trim().to_owned(),
-                        optional("description"),
-                        values["priority"]
-                            .trim()
-                            .parse()
-                            .map_err(|_| HttpError::message(t("policy.signed_priority")))?,
-                    ),
-                };
                 let request = CreatePolicyRequest {
-                    name,
                     policy_kind: optional("kind"),
-                    description,
                     scope: optional("scope"),
                     subject_ref: optional("subject"),
                     rules: Some(
@@ -297,11 +275,7 @@ fn editor(
                         .trim()
                         .parse()
                         .map_err(|_| HttpError::message(t("policy.enabled_bool")))?,
-                    priority,
                 };
-                if request.name.is_empty() {
-                    return Err(HttpError::message(t("policy.required_name")));
-                }
                 if crate::api::policy::request_targets_pin_policy(&request) {
                     return Err(HttpError::message(t("policy.pin_edit_unavailable")));
                 }

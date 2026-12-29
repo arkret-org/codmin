@@ -63,16 +63,7 @@ impl CredentialReveal {
     }
 }
 
-pub(super) fn page_navigation(
-    next: crate::types::pagination::NextPage,
-) -> (Option<String>, String) {
-    use crate::types::pagination::NextPage;
-    match next {
-        NextPage::Cursor(cursor) => (Some(cursor), t("coauth_accounts.page_more")),
-        NextPage::End => (None, t("coauth_accounts.page_last")),
-        NextPage::Invalid => (None, t("coauth_accounts.page_invalid")),
-    }
-}
+pub(super) use super::super::cursor::page_navigation;
 
 pub fn suffix(value: &str) -> String {
     value
@@ -237,6 +228,7 @@ pub fn table(theme: sapid::Theme, headers: &[&str], rows: Vec<Vec<View>>, empty_
     }
     ui::table_widgets(theme, headers.iter().map(|key| t(key)).collect(), rows)
 }
+use super::super::cursor::PageHistory;
 pub fn cursor<T, F, Fut, R>(
     scope: &Scope,
     theme: sapid::Theme,
@@ -251,81 +243,13 @@ where
     Fut: Future<Output = std::result::Result<CursorPage<T>, HttpError>> + 'static,
     R: Fn(&Scope, T, Resource<CursorPage<T>>, ui::MutationController) -> Vec<View> + 'static,
 {
-    let mutations = ui::MutationController::new(scope);
-    let cursors = scope.cage(vec![(None::<String>, 0usize)]);
-    let data = ui::resource(scope, move || {
-        fetch(cursors.get().last().and_then(|(cursor, _)| cursor.clone()))
-    });
-    let current = data.clone();
-    let body = resource_body(theme.clone(), data.clone(), move |scope, page| {
-        let history = cursors.get_untracked();
-        let start = history.last().map_or(0, |(_, offset)| *offset);
-        let end = start + page.data.len();
-        let range = if start == end {
-            String::new()
-        } else {
-            format!(" · {}–{end}", start + 1)
-        };
-        let rows = page
-            .data
-            .into_iter()
-            .map(|row| render(scope, row, current.clone(), mutations.clone()))
-            .collect();
-        let previous_data = current.clone();
-        let next_data = current.clone();
-        let (next, page_status) = page_navigation(
-            page.next
-                .checked(history.iter().filter_map(|(cursor, _)| cursor.as_deref())),
-        );
-        let paging = Box::new(
-            view().class("table-pagination").fill((
-                text().class("text-muted").content(format!(
-                    "{}{}{}{range}",
-                    t("coauth_accounts.page_prefix"),
-                    history.len(),
-                    page_status
-                )),
-                view().class("pagination-actions").fill((
-                    sapid::button()
-                        .theme(theme.clone())
-                        .size(sapid::Size::Small)
-                        .variant(sapid::ButtonVariant::Secondary)
-                        .label(t("common.previous"))
-                        .enabled(history.len() > 1)
-                        .on_press(move || {
-                            if previous_data.data.get_untracked().is_none()
-                                || cursors.get_untracked().len() <= 1
-                            {
-                                return;
-                            }
-                            previous_data.data.revise(|value| *value = None);
-                            cursors.revise(|value| {
-                                value.pop();
-                            });
-                        }),
-                    sapid::button()
-                        .theme(theme.clone())
-                        .size(sapid::Size::Small)
-                        .variant(sapid::ButtonVariant::Secondary)
-                        .label(t("common.next"))
-                        .enabled(next.is_some())
-                        .on_press(move || {
-                            if next_data.data.get_untracked().is_none() {
-                                return;
-                            }
-                            if let Some(next) = next.clone() {
-                                next_data.data.revise(|value| *value = None);
-                                cursors.revise(|value| value.push((Some(next), end)));
-                            }
-                        }),
-                )),
-            )),
-        ) as View;
-        Box::new(
-            view()
-                .class("table-panel")
-                .fill((table(theme.clone(), headers, rows, empty), paging)),
-        )
-    });
-    (Box::new(view().class("coauth-list").fill(body)), data)
+    super::super::cursor::table(
+        scope,
+        theme,
+        headers,
+        empty,
+        fetch,
+        render,
+        PageHistory::new(scope),
+    )
 }

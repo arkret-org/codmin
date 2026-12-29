@@ -41,15 +41,11 @@ pub struct AdminPolicy {
     #[serde(skip)]
     pub(crate) opaque_resource: serde_json::Value,
     pub id: String,
-    pub name: String,
     pub policy_kind: Option<String>,
-    pub description: Option<String>,
     pub scope: Option<String>,
     pub subject_ref: Option<String>,
     pub rules: Option<PolicyRuleSet>,
     pub is_enabled: bool,
-    pub priority: i32,
-    pub created_at: Option<String>,
     pub updated_at: Option<String>,
     pub guardrails: PolicyGuardrailSummary,
     pub safety: PolicySafetySummary,
@@ -73,11 +69,8 @@ pub struct PolicySafetySummary {
 
 #[derive(Debug, Clone, Serialize, Default)]
 pub struct CreatePolicyRequest {
-    pub name: String,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub policy_kind: Option<String>,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub description: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub scope: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -85,7 +78,6 @@ pub struct CreatePolicyRequest {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub rules: Option<PolicyRuleSet>,
     pub is_enabled: bool,
-    pub priority: i32,
 }
 
-pub type AdminPolicyListOutcome = crate::types::api::ListResponse<AdminPolicy>;
+pub type AdminPolicyListOutcome = crate::types::CursorPage<AdminPolicy>;

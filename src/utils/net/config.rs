@@ -4,14 +4,42 @@ fn default_oauth_client_id() -> String {
     DEFAULT_OAUTH_CLIENT_ID.into()
 }
 
-/// Shape of `/config.json` served by the deployment. The coauth
-/// public URL is currently consumed; `pages::login` writes it into
-/// storage on app boot so `utils::net::session::coauth_public_url` can read
-/// it back from any layer.
+static DEPLOYMENT: std::sync::OnceLock<RuntimeConfig> = std::sync::OnceLock::new();
+
+pub fn deployment() -> Option<&'static RuntimeConfig> {
+    DEPLOYMENT.get()
+}
+
+fn public_origin(raw: &str) -> Option<String> {
+    let raw = raw.strip_suffix('/').unwrap_or(raw);
+    let (scheme, authority) = raw.split_once("://")?;
+    if authority.is_empty()
+        || authority.ends_with(':')
+        || !authority
+            .bytes()
+            .all(|b| b.is_ascii_alphanumeric() || b".-_:[]".contains(&b))
+    {
+        return None;
+    }
+    let url = url::Url::parse(raw).ok()?;
+    if url.port() == Some(0) {
+        return None;
+    }
+    let host = url.host_str()?;
+    if host.is_empty() || host.contains("..") || host.starts_with('.') {
+        return None;
+    }
+    match scheme {
+        "https" => {}
+        "http" if matches!(host, "localhost" | "127.0.0.1" | "[::1]") => {}
+        _ => return None,
+    }
+    Some(url.origin().ascii_serialization())
+}
+
 #[derive(Debug, Clone, Default, serde::Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct RuntimeConfig {
-    #[serde(default)]
     pub coauth_public_url: String,
     /// Public OAuth client registered at Coauth (a ULID, never a client name).
     #[serde(default = "default_oauth_client_id")]
@@ -30,15 +58,48 @@ mod tests {
 
     #[test]
     fn oauth_client_id_defaults_and_overrides_match_coauth_ulids() {
-        let cfg: RuntimeConfig = serde_json::from_value(serde_json::json!({})).unwrap();
+        let cfg: RuntimeConfig =
+            serde_json::from_value(serde_json::json!({"coauth_public_url":""})).unwrap();
         assert_eq!(cfg.oauth_client_id, DEFAULT_OAUTH_CLIENT_ID);
         assert!(valid_oauth_client_id(&cfg.oauth_client_id));
         assert!(!valid_oauth_client_id("codmin"));
         assert!(!valid_oauth_client_id("ZZZZZZZZZZZZZZZZZZZZZZZZZZ"));
         let configured = "01KMQE9VZQ33VQT9GP1WA4265X";
-        let cfg: RuntimeConfig =
-            serde_json::from_value(serde_json::json!({"oauth_client_id": configured})).unwrap();
+        let cfg: RuntimeConfig = serde_json::from_value(
+            serde_json::json!({"coauth_public_url":"", "oauth_client_id": configured}),
+        )
+        .unwrap();
         assert_eq!(cfg.oauth_client_id, configured);
+    }
+
+    #[test]
+    fn oauth_redirects_require_a_public_origin_or_loopback() {
+        for invalid in [
+            "javascript:x",
+            "http://auth.example",
+            "https://user@auth",
+            "https://auth/path",
+            "https://auth?x",
+            "https://auth#x",
+            "https://auth:0",
+            "https://auth:65536",
+            "https://auth\\evil",
+            "https:///auth",
+        ] {
+            assert!(public_origin(invalid).is_none(), "{invalid}");
+        }
+        for valid in [
+            "https://auth.example",
+            "http://localhost:8080",
+            "http://127.0.0.1",
+            "http://[::1]:80",
+        ] {
+            assert!(public_origin(valid).is_some(), "{valid}");
+        }
+        assert_eq!(
+            public_origin("https://auth.example/").as_deref(),
+            Some("https://auth.example")
+        );
     }
 
     #[test]
@@ -62,8 +123,7 @@ pub enum ConfigLoadError {
     Fetch(String),
     /// The response body was not valid JSON or missed required fields.
     Parse(String),
-    /// The required `coauth_public_url` field was absent or empty.
-    MissingCoauthUrl,
+    InvalidCoauthUrl,
     InvalidOAuthClientId,
 }
 
@@ -75,14 +135,14 @@ impl std::fmt::Display for ConfigLoadError {
             }
             Self::Fetch(msg) => write!(f, "Failed to fetch /config.json: {msg}"),
             Self::Parse(msg) => write!(f, "Failed to parse /config.json: {msg}"),
-            Self::MissingCoauthUrl => {
-                f.write_str("/config.json is missing the required `coauth_public_url` field")
-            }
+            Self::InvalidCoauthUrl => f.write_str(
+                "/config.json requires an HTTPS coauth_public_url origin (HTTP only for loopback)",
+            ),
         }
     }
 }
 
-pub async fn load_runtime_config() -> Result<RuntimeConfig, ConfigLoadError> {
+pub async fn load_runtime_config(require_oauth: bool) -> Result<(), ConfigLoadError> {
     let deadline = super::deadline::RequestDeadline::new(5_000).map_err(ConfigLoadError::Fetch)?;
     let response = gloo_net::http::Request::get("/config.json")
         .abort_signal(Some(&deadline.signal()))
@@ -97,20 +157,24 @@ pub async fn load_runtime_config() -> Result<RuntimeConfig, ConfigLoadError> {
         )));
     }
 
-    let cfg = response
+    let mut cfg = response
         .json::<RuntimeConfig>()
         .await
         .map_err(|e| ConfigLoadError::Parse(e.to_string()))?;
 
-    if cfg.coauth_public_url.trim().is_empty() {
-        return Err(ConfigLoadError::MissingCoauthUrl);
+    if !cfg.coauth_public_url.is_empty() {
+        cfg.coauth_public_url =
+            public_origin(&cfg.coauth_public_url).ok_or(ConfigLoadError::InvalidCoauthUrl)?;
+    } else if require_oauth {
+        return Err(ConfigLoadError::InvalidCoauthUrl);
     }
 
     if !valid_oauth_client_id(&cfg.oauth_client_id) {
         return Err(ConfigLoadError::InvalidOAuthClientId);
     }
 
-    Ok(cfg)
+    DEPLOYMENT.get_or_init(|| cfg);
+    Ok(())
 }
 
 fn valid_oauth_client_id(value: &str) -> bool {

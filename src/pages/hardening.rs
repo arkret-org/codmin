@@ -421,7 +421,7 @@ fn checklist(theme: sapid::Theme, slug: &str, state: HardeningStatus) -> View {
                         .map(|(key, ok)| {
                             status_badge(
                                 theme.clone(),
-                                format!("{} {}", if ok { "âœ“" } else { "âœ—" }, t(key)),
+                                format!("{} {}", if ok { "✓" } else { "✗" }, t(key)),
                                 ok,
                             )
                         })

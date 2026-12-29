@@ -111,6 +111,7 @@ pub fn compact_action(theme: sapid::Theme, label: impl Into<String>, content: Vi
         let Some(content) = content.take() else {
             return Ok(());
         };
+        let requested = scope.cage(false);
         let mut content = Some(content);
         view()
             .class("admin-compact-action")
@@ -123,7 +124,24 @@ pub fn compact_action(theme: sapid::Theme, label: impl Into<String>, content: Vi
                     .title(label.clone())
                     .close_label(t("common.close"))
                     .content_policy(sapid::ContentPolicy::KeepMounted)
-                    .content(move || content.take().unwrap_or_else(|| Box::new(group()))),
+                    .on_open_change(move |open| {
+                        if open && !requested.get_untracked() {
+                            requested.revise(|ready| *ready = true);
+                        }
+                    })
+                    .content(move || {
+                        let editor = RefCell::new(content.take());
+                        reactive(requested, move |_, ready| {
+                            if ready {
+                                editor
+                                    .borrow_mut()
+                                    .take()
+                                    .unwrap_or_else(|| Box::new(group()))
+                            } else {
+                                Box::new(group())
+                            }
+                        })
+                    }),
             )
             .show_in(scope)
     }))

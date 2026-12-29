@@ -6,7 +6,7 @@ use serde::{Deserialize, Serialize};
 /// Permissive read view over the several list envelopes coland serves.
 ///
 /// It is deliberately NOT a shared contract type: the producers differ
-/// (`AdminCollectionOutcome` carries `resource` / `items` / `production_gap`
+/// (`AdminCollectionOutcome` carries `resource` / `production_gap`
 /// alongside `data`, while the media by-actor endpoint carries `{data, total,
 /// next_cursor}`), and the client folds them into one shape. The *rows* inside
 /// are contract-authoritative — that is where producer/consumer drift is caught.

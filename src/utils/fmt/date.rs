@@ -5,11 +5,19 @@ pub fn format_timestamp(ts_ms: u64) -> String {
     if ts_ms == 0 {
         return "-".to_string();
     }
-    let secs = (ts_ms / 1000) as i64;
-    arkret_canonical::Timestamp::from_parts(secs, 0)
+    i64::try_from(ts_ms)
+        .ok()
+        .and_then(|millis| arkret_canonical::Timestamp::from_millisecond(millis).ok())
         .and_then(|dt| dt.to_zoned_datetime(jiff::tz::TimeZone::system()).ok())
-        .map(|dt| dt.strftime("%Y-%m-%d %H:%M:%S").to_string())
+        .map(local_time)
         .unwrap_or_else(|| "-".to_string())
+}
+
+fn local_time(dt: jiff::ZonedDateTime) -> String {
+    match crate::utils::i18n::current_language() {
+        crate::utils::i18n::Language::ZhCn => dt.strftime("%Y年%m月%d日 %H:%M:%S%.3f").to_string(),
+        crate::utils::i18n::Language::En => dt.strftime("%b %-d, %Y, %-I:%M:%S%.3f %p").to_string(),
+    }
 }
 
 pub fn format_iso_datetime(value: &str) -> String {
@@ -27,10 +35,21 @@ pub fn format_iso_datetime(value: &str) -> String {
         });
 
     match parsed {
-        Ok(dt) => match crate::utils::i18n::current_language() {
-            crate::utils::i18n::Language::ZhCn => dt.strftime("%Y年%m月%d日 %H:%M:%S").to_string(),
-            crate::utils::i18n::Language::En => dt.strftime("%b %-d, %Y, %-I:%M:%S %p").to_string(),
-        },
+        Ok(dt) => local_time(dt),
         Err(_) => value.to_string(),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn local_time_retains_millis_in_both_columns() {
+        assert_eq!(
+            format_timestamp(1234),
+            format_iso_datetime("1970-01-01T00:00:01.234Z")
+        );
+        assert!(format_timestamp(1234).contains(".234"));
+        assert_eq!(format_timestamp(u64::MAX), "-");
     }
 }

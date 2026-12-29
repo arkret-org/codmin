@@ -21,13 +21,7 @@ pub fn session_sync(scope: &Scope, live: Cage<bool>) -> glory::ui::Result {
             let key = event.key();
             if matches!(
                 key.as_deref(),
-                None | Some(
-                    "session_active"
-                        | "user_id"
-                        | "coauth_public_url"
-                        | "oauth_client_id"
-                        | "token_expires_at_ms"
-                )
+                None | Some("session_active" | "user_id" | "token_expires_at_ms")
             ) {
                 retire_account(live);
             }

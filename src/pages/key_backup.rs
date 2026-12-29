@@ -16,9 +16,9 @@ pub fn page(scope: &Scope, theme: sapid::Theme) -> impl Widget + use<> {
                 let series = (!q.field(0).trim().is_empty()).then(|| q.field(0).trim());
                 let kind = (!q.field(1).trim().is_empty()).then(|| q.field(1).trim());
                 let response = crate::api::key_backup::list_backups(series, kind).await?;
-                let rows = response.backups.clone();
+                let rows = std::rc::Rc::new(response.backups);
                 Ok(Document::default()
-                    .section("Backups", &response.backups)?
+                    .section("Backups", &rows)
                     .view(move |_, theme| {
                         p::table(
                             theme,
@@ -62,10 +62,11 @@ pub fn page(scope: &Scope, theme: sapid::Theme) -> impl Widget + use<> {
                         })?,
                     )
                 };
-                let rows =
-                    crate::api::key_backup::list_recovery_policies(principal.as_ref()).await?;
+                let rows = std::rc::Rc::new(
+                    crate::api::key_backup::list_recovery_policies(principal.as_ref()).await?,
+                );
                 Ok(Document::default()
-                    .section("Recovery policies", &rows)?
+                    .section("Recovery policies", &rows)
                     .view(move |_, theme| {
                         p::table(
                             theme.clone(),

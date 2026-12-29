@@ -45,28 +45,18 @@ pub fn current_user() -> CurrentUser {
     }
 }
 
-/// Origin of the upstream coauth service we federate authentication
-/// against. Populated by `pages::login` once `/config.json` has been
-/// fetched.
 pub fn coauth_public_url() -> Option<String> {
-    storage::get_item("coauth_public_url").filter(|url| !url.trim().is_empty())
+    super::config::deployment()
+        .map(|cfg| cfg.coauth_public_url.clone())
+        .filter(|url| !url.is_empty())
 }
 
-/// Convenience for the sidebar / dashboard surfaces that hide the
-/// "coauth" admin sections when the operator has not configured a
-/// coauth public URL.
 pub fn has_coauth() -> bool {
-    coauth_public_url().is_some()
+    super::config::deployment().is_some_and(|cfg| !cfg.coauth_public_url.is_empty())
 }
 
-// NOTE: there is intentionally no client-side admin-scope / bridge
-// gating here. The sidebar derives its visibility from the deployment
-// facts above (`has_coauth()`); server-side RBAC is the only
-// authorization authority (DEPLOYMENT.md).
-
-/// OAuth client ID is public deployment configuration, not a credential.
-pub fn oauth_client_id() -> String {
-    storage::get_item("oauth_client_id")
-        .filter(|s| !s.is_empty())
-        .unwrap_or_else(|| super::config::DEFAULT_OAUTH_CLIENT_ID.into())
+pub fn oauth_client_id() -> &'static str {
+    super::config::deployment().map_or(super::config::DEFAULT_OAUTH_CLIENT_ID, |cfg| {
+        cfg.oauth_client_id.as_str()
+    })
 }

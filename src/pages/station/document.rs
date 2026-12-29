@@ -105,6 +105,7 @@ pub fn render(theme: sapid::Theme, document: Document) -> View {
     Box::new(widget(move |scope| {
         let document = document.take().ok_or(glory::ui::Error::Gone)?;
         for (title, value) in document.sections {
+            let value = value().unwrap_or_else(|e| Value::String(e.message));
             sapid::card()
                 .theme(theme.clone())
                 .title(title)

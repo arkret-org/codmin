@@ -50,7 +50,7 @@ test('risk approval directs administrators to sign outside codmin', async ({ pag
   expect(errors).toEqual([]);
 });
 
-test('policy uses boolean and bounded integer controls while preserving typed requests', async ({ page }) => {
+test('policy keeps drafts and posts only supported fields', async ({ page }) => {
   const errors = await setupLayout(page);
   const writes: any[] = [];
   await page.route('**/_coland/self/policies', async route => {
@@ -64,29 +64,22 @@ test('policy uses boolean and bounded integer controls while preserving typed re
   const create = page.locator('.admin-compact-action').filter({ has: page.getByRole('button', { name: 'Create', exact: true }).and(page.locator('[aria-expanded]')) });
   await create.getByRole('button', { name: 'Create', exact: true }).and(page.locator('[aria-expanded]')).click();
   const form = create.locator('.admin-action-form');
-  await form.getByRole('textbox', { name: 'Name', exact: true }).fill('Typed form example');
+  await form.getByRole('textbox', { name: 'Policy kind', exact: true }).fill('access');
   await page.getByRole('dialog').getByRole('button', { name: 'Close', exact: true }).click();
   const createTrigger = create.getByRole('button', { name: 'Create', exact: true }).and(page.locator('[aria-expanded]'));
   await expect(createTrigger).toBeFocused();
   await createTrigger.click();
-  await expect(form.getByRole('textbox', { name: 'Name', exact: true })).toHaveValue('Typed form example');
+  await expect(form.getByRole('textbox', { name: 'Policy kind', exact: true })).toHaveValue('access');
   const enabled = form.getByRole('checkbox', { name: 'Enabled', exact: true });
   await expect(enabled).toBeChecked();
   await enabled.uncheck();
-  const priority = form.getByRole('spinbutton', { name: 'Priority', exact: true });
-  await priority.fill('2147483648');
+  await expect(form.getByRole('spinbutton')).toHaveCount(0);
   const submit = form.getByRole('button', { name: 'Create', exact: true });
-  await expect(submit).toBeDisabled();
-  await expect(form).toContainText('Enter a value within the stated range.');
-  await priority.fill('-');
-  await expect(submit).toBeDisabled();
-  expect(writes).toHaveLength(0);
-  await priority.fill('42');
   await form.getByRole('textbox', { name: /^Effect / }).fill('deny');
   await form.getByRole('textbox', { name: 'Actions (JSON array)' }).fill('["media.upload"]');
   await expect(submit).toBeDisabled();
   await form.getByRole('checkbox', { name: 'I reviewed the scopes and subjects: * or an empty value matches all.', exact: true }).check();
-  await form.getByRole('textbox', { name: 'Subject reference', exact: true }).fill(layoutIds.realm);
+  await form.getByRole('textbox', { name: 'Subject reference', exact: true }).fill(layoutIds.actor);
   await expect(submit).toBeDisabled();
   await expect(form.getByRole('checkbox', { name: 'I reviewed the scopes and subjects: * or an empty value matches all.', exact: true })).not.toBeChecked();
   await form.getByRole('checkbox', { name: 'I reviewed the scopes and subjects: * or an empty value matches all.', exact: true }).check();
@@ -96,10 +89,10 @@ test('policy uses boolean and bounded integer controls while preserving typed re
   await expect.poll(() => writes.length).toBe(1);
   await expect(form.locator('.action-message')).toContainText('Completed');
   expect(writes[0].active).toBe(false);
-  expect(writes[0].resource.priority).toBe(42);
+  expect(writes[0].resource).toEqual({});
   expect(writes[0].effect).toBe('deny');
   expect(writes[0].actions).toEqual(['media.upload']);
-  expect(writes[0].subject_ref).toBe(layoutIds.realm);
+  expect(writes[0].subject_ref).toBe(layoutIds.actor);
   await page.setViewportSize({ width: 390, height: 844 });
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   await page.screenshot({ path: test.info().outputPath('policy-typed-mobile.png'), fullPage: true });
@@ -232,7 +225,7 @@ test('preference changes safely cancel with hidden form drafts and reload only a
   await page.goto('/policy');
   const trigger = page.getByRole('button', { name: 'Create', exact: true }).and(page.locator('[aria-expanded]'));
   await trigger.click();
-  await page.getByRole('textbox', { name: 'Name', exact: true }).fill('Retain this admin draft');
+  await page.getByRole('textbox', { name: 'Policy kind', exact: true }).fill('Retain this admin draft');
   await page.getByRole('dialog').getByRole('button', { name: 'Close', exact: true }).click();
   const original = await page.evaluate(() => localStorage.getItem('theme'));
   await page.locator('.theme-toggle').click();
@@ -242,14 +235,14 @@ test('preference changes safely cancel with hidden form drafts and reload only a
   await page.keyboard.press('Escape');
   expect(await page.evaluate(() => localStorage.getItem('theme'))).toBe(original);
   await trigger.click();
-  await expect(page.getByRole('textbox', { name: 'Name', exact: true })).toHaveValue('Retain this admin draft');
+  await expect(page.getByRole('textbox', { name: 'Policy kind', exact: true })).toHaveValue('Retain this admin draft');
   await page.getByRole('dialog').getByRole('button', { name: 'Close', exact: true }).click();
   await page.locator('.theme-toggle').click();
   await confirmation.getByRole('button', { name: 'Discard input and apply', exact: true }).click();
   await expect(page.locator('.codmin-shell')).toBeVisible();
   await expect.poll(() => page.evaluate(() => localStorage.getItem('theme'))).not.toBe(original);
   await trigger.click();
-  await expect(page.getByRole('textbox', { name: 'Name', exact: true })).toHaveValue('');
+  await expect(page.getByRole('textbox', { name: 'Policy kind', exact: true })).toHaveValue('');
   await page.screenshot({ path: test.info().outputPath('confirmed-theme-reload.png'), fullPage: true });
   expect(errors).toEqual([]);
 });
@@ -335,5 +328,56 @@ test('unavailable entity diagnostics show the actual request failure', async ({ 
   await expect(page.getByText(/HTTP 503/)).toBeVisible();
   await expect(page.getByText('Current state summary', { exact: true })).toHaveCount(0);
   await expect(page.getByRole('button', { name: 'Technical details: complete JSON', exact: true })).toHaveCount(0);
+  expect(errors).toEqual([]);
+});
+
+test('policy cursors stop cycles, reset on filters and mount editors on demand', async ({ page }) => {
+  const errors = await setupLayout(page);
+  const queries: URLSearchParams[] = [];
+  await page.route('**/_coland/self/policies**', route => {
+    const query = new URL(route.request().url()).searchParams;
+    queries.push(query);
+    const id = query.has('cursor') ? 'second-policy' : 'first-policy';
+    return route.fulfill({ json: { policies: [{
+      policy_id: id, owner: layoutIds.actor, scope: '*', subject_ref: '*', policy_kind: 'access',
+      active: true, updated_at: '2026-11-14T00:00:00.000Z',
+      payload: { effect: 'allow', actions: ['media.upload'], resource: {}, obligations: [] },
+    }], next_cursor: 'opaque:next' } });
+  });
+  await page.goto('/policy');
+  await expect(page.getByRole('cell', { name: 'first-policy' })).toBeVisible();
+  await expect(page.locator('.admin-compact-action .admin-action-form')).toHaveCount(0);
+  const next = page.getByRole('button', { name: 'Next', exact: true });
+  await next.click();
+  await expect(page.getByRole('cell', { name: 'second-policy' })).toBeVisible();
+  expect(queries.at(-1)?.get('cursor')).toBe('opaque:next');
+  await expect(next).toBeDisabled();
+  await page.getByRole('checkbox', { name: 'Include inactive policies' }).check();
+  await page.getByRole('button', { name: 'Apply policy filters' }).click();
+  await expect(page.getByRole('cell', { name: 'first-policy' })).toBeVisible();
+  expect(queries.at(-1)?.has('cursor')).toBe(false);
+  expect(queries.at(-1)?.get('include_inactive')).toBe('true');
+  await expect(page.getByRole('button', { name: 'Previous', exact: true })).toBeDisabled();
+  expect(errors).toEqual([]);
+});
+
+test('space search is sent upstream and direct hierarchy navigation never scans the collection', async ({ page }) => {
+  const errors = await setupLayout(page);
+  const calls: URL[] = [];
+  page.on('request', request => {
+    const url = new URL(request.url());
+    if (url.pathname.startsWith('/_coland/admin/spaces')) calls.push(url);
+  });
+  await page.goto('/spaces');
+  await expect(page.getByText('Engineering workspace', { exact: true })).toBeVisible();
+  await page.getByRole('textbox', { name: 'Search by Space id or name' }).fill('  Release  ');
+  await page.getByRole('button', { name: 'Apply filters' }).click();
+  await expect.poll(() => calls.at(-1)?.searchParams.get('search')).toBe('Release');
+  await expect(page.getByText('Engineering workspace', { exact: true })).toHaveCount(0);
+  await expect(page.getByText('Release archive', { exact: true })).toBeVisible();
+  calls.length = 0;
+  await page.goto('/spaces/' + encodeURIComponent(layoutIds.space));
+  await expect(page.locator('.hierarchy-child')).toContainText('Release archive');
+  expect(calls.map(call => decodeURIComponent(call.pathname))).toEqual(['/_coland/admin/spaces/' + layoutIds.space]);
   expect(errors).toEqual([]);
 });

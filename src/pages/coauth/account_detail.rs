@@ -8,12 +8,20 @@ use crate::utils::net::error::HttpError;
 
 pub fn page(scope: &Scope, theme: sapid::Theme, account_id: String) -> impl Widget + use<> {
     let data = account_resource(scope, &account_id, coauth::get_account);
+    let dids = account_resource(scope, &account_id, coauth::get_account_dids);
+    let current = account_resource(scope, &account_id, coauth::get_account_risk_state);
+    let revision = data.revision;
+    let refresh_dids = dids.clone();
+    let refresh_risk = current.clone();
+    scope.effect(move || {
+        if revision.get() != 0 {
+            refresh_dids.reload();
+            refresh_risk.reload();
+        }
+    });
     let changed = data.clone();
     let detail_theme = theme.clone();
     let body = common::resource_body(theme.clone(), data.clone(), move |scope, summary| {
-        let technical = ui::technical_details(detail_theme.clone(), "account-technical", &summary);
-        let dids = account_resource(scope, &account_id, coauth::get_account_dids);
-        let current = account_resource(scope, &account_id, coauth::get_account_risk_state);
         let display_name = summary
             .display_name
             .clone()
@@ -125,7 +133,7 @@ pub fn page(scope: &Scope, theme: sapid::Theme, account_id: String) -> impl Widg
                 t("did_binding_panel.title"),
                 bindings_panel(
                     detail_theme.clone(),
-                    dids,
+                    dids.clone(),
                     account_id.clone(),
                     changed.clone(),
                 ),
@@ -135,7 +143,7 @@ pub fn page(scope: &Scope, theme: sapid::Theme, account_id: String) -> impl Widg
                 t("risk_action_panel.current_state_title"),
                 risk_panel(
                     detail_theme.clone(),
-                    current,
+                    current.clone(),
                     account_id.clone(),
                     changed.clone(),
                 ),
@@ -143,7 +151,7 @@ pub fn page(scope: &Scope, theme: sapid::Theme, account_id: String) -> impl Widg
             claims_panel(scope, detail_theme.clone(), account_id.clone()),
             history_panel(scope, detail_theme.clone(), account_id.clone()),
             service_info(scope, detail_theme.clone()),
-            technical,
+            ui::technical_details(detail_theme.clone(), "account-technical", summary),
         ];
         common::stack(detail_theme.clone(), children)
     });

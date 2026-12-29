@@ -29,7 +29,7 @@ fn session_marker_key_is_non_secret_namespace() {
 }
 
 #[test]
-fn unsigned_id_token_nonce_decoder_is_diagnostic_only() {
+fn unsigned_id_token_nonce_decoder_reads_the_exchange_binding() {
     let payload = base64url_encode(br#"{"nonce":"n-123"}"#);
     let token = format!("header.{payload}.signature");
     assert_eq!(

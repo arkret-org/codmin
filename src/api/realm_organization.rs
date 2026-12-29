@@ -4,6 +4,7 @@ use std::collections::BTreeSet;
 
 use arkret_models_kernel::governance::realm_governance::RealmOrganizationRelationshipList;
 use coauth_admin_types::organization_admin::OrganizationControlView;
+use futures_util::{StreamExt, stream};
 
 use crate::api::client::{NO_BODY, api_client};
 use crate::utils::net::error::HttpError;
@@ -41,16 +42,26 @@ pub async fn get_realm_organization_admin_view(
     let mut controls = Vec::new();
     let mut unavailable_control_ids = Vec::new();
     let configured = crate::utils::net::session::has_coauth();
-    for organization_id in organization_ids {
-        if !configured {
+    let mut results = stream::iter(organization_ids)
+        .map(|organization_id| async move {
+            let result = if configured {
+                let path = format!(
+                    "/_coauth/admin/organizations/{}",
+                    urlencoding::encode(&organization_id)
+                );
+                Some(api_client::<OrganizationControlView, _>(&path, "GET", NO_BODY).await)
+            } else {
+                None
+            };
+            (organization_id, result)
+        })
+        .buffered(4);
+    while let Some((organization_id, result)) = results.next().await {
+        let Some(result) = result else {
             unavailable_control_ids.push(organization_id);
             continue;
-        }
-        let path = format!(
-            "/_coauth/admin/organizations/{}",
-            urlencoding::encode(&organization_id)
-        );
-        match api_client::<OrganizationControlView, _>(&path, "GET", NO_BODY).await {
+        };
+        match result {
             Ok(view) => controls.push(view),
             Err(error) if error.status == 404 => unavailable_control_ids.push(organization_id),
             Err(error) => return Err(error),

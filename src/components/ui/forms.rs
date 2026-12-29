@@ -108,7 +108,7 @@ where
     reason = "Row and page ownership stay explicit beside the typed form callbacks"
 )]
 pub fn action_form_controlled<F, Fut>(
-    scope: &Scope,
+    _scope: &Scope,
     controller: &MutationController,
     key: impl Into<String>,
     theme: sapid::Theme,
@@ -122,7 +122,51 @@ where
     F: Fn(std::collections::BTreeMap<&'static str, String>) -> Fut + 'static,
     Fut: Future<Output = std::result::Result<(), HttpError>> + 'static,
 {
-    let state = controller.state(key.into());
+    let controller = controller.clone();
+    let mut inputs = Some((
+        key.into(),
+        theme,
+        label.into(),
+        fields,
+        danger,
+        submit,
+        on_success,
+    ));
+    Box::new(widget(move |scope| {
+        let (key, theme, label, fields, danger, submit, on_success) =
+            inputs.take().ok_or(glory::ui::Error::Gone)?;
+        mount_form(
+            scope,
+            controller.state(key),
+            theme,
+            label,
+            fields,
+            danger,
+            submit,
+            on_success,
+        )
+        .show_in(scope)
+    }))
+}
+
+#[expect(
+    clippy::too_many_arguments,
+    reason = "Form inputs are consumed once at first mount"
+)]
+fn mount_form<F, Fut>(
+    scope: &Scope,
+    state: MutationState,
+    theme: sapid::Theme,
+    label: String,
+    fields: Vec<Field>,
+    danger: Option<Danger>,
+    submit: F,
+    on_success: impl Fn() + 'static,
+) -> View
+where
+    F: Fn(std::collections::BTreeMap<&'static str, String>) -> Fut + 'static,
+    Fut: Future<Output = std::result::Result<(), HttpError>> + 'static,
+{
     static NEXT_FORM: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(1);
     let instance = NEXT_FORM.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
     let values: Vec<_> = fields
@@ -180,7 +224,6 @@ where
             State::Clean
         }
     });
-    let label = label.into();
     let keys: Vec<_> = fields.iter().map(|field| field.key).collect();
     assert!(
         !keys.contains(&"reason")

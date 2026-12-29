@@ -7,9 +7,9 @@ use crate::utils::i18n::t;
 pub fn page(scope: &Scope, theme: sapid::Theme) -> impl Widget + use<> {
     station::browse(scope, theme, t("nav.realms"), vec![], |q| async move {
         let response = crate::api::realms::list_realms(q.cursor(), 20).await?;
-        let rows = response.data.clone();
+        let rows = std::rc::Rc::new(response.data);
         Ok(Document::default()
-            .section("Realms", &response.data)?
+            .section("Realms", &rows)
             .next(response.next_cursor)
             .view(move |_, theme| {
                 p::table(

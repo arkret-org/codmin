@@ -36,9 +36,9 @@ pub fn page(scope: &Scope, theme: sapid::Theme) -> impl Widget + use<> {
                 },
             )
             .await?;
-            let rows = response.entries.clone();
+            let rows = std::rc::Rc::new(response.entries);
             Ok(Document::default()
-                .section("Audit", &response.entries)?
+                .section("Audit", &rows)
                 .next(response.next_cursor)
                 .view(move |_, theme| {
                     p::table(

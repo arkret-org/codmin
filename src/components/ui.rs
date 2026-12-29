@@ -368,20 +368,18 @@ fn error_text(error: &HttpError) -> String {
 pub fn technical_details(
     theme: sapid::Theme,
     key: impl Into<String>,
-    value: &impl serde::Serialize,
+    value: impl serde::Serialize + 'static,
 ) -> View {
-    let json = match serde_json::to_string_pretty(value) {
-        Ok(value) => value,
-        Err(error) => return Box::new(text().content(error.to_string())),
-    };
     Box::new(
         sapid::collapsible(key.into())
             .theme(theme.clone())
             .class("technical-details")
             .label(t("detail.technical"))
             .default_open(false)
-            .content_policy(sapid::ContentPolicy::KeepMounted)
+            .content_policy(sapid::ContentPolicy::Unmount)
             .content(move || {
+                let json =
+                    serde_json::to_string_pretty(&value).unwrap_or_else(|error| error.to_string());
                 let copy: View = if json.len() <= glory::render::MAX_CLIPBOARD_BYTES {
                     Box::new(
                         sapid::copy_button()
@@ -402,7 +400,7 @@ pub fn technical_details(
                         .name(t("detail.complete_json"))
                         .multiline(true)
                         .readonly(true)
-                        .value(json.clone()),
+                        .value(json),
                 ))
             }),
     )

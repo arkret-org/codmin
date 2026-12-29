@@ -14,9 +14,9 @@ pub fn page(scope: &Scope, theme: sapid::Theme) -> impl Widget + use<> {
             let response =
                 crate::api::federation::list_federation_operations(q.cursor(), 25, q.field(0))
                     .await?;
-            let rows = response.data.clone();
+            let rows = std::rc::Rc::new(response.data);
             Ok(Document::default()
-                .section("Federation operations", &response.data)?
+                .section("Federation operations", &rows)
                 .next(response.next_cursor)
                 .view(move |_, theme| {
                     p::table(

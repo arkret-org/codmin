@@ -22,11 +22,7 @@ pub struct CoauthRegistrationToken {
     pub is_revoked: bool,
 }
 
-#[derive(Debug, Clone, Serialize)]
-struct CreateRegistrationTokenBody {
-    #[serde(skip_serializing_if = "Option::is_none")]
-    usage_limit: Option<u32>,
-}
+use coauth_admin_types::CreateRegistrationTokenBody;
 
 pub async fn list_registration_tokens(
     after: Option<&str>,
@@ -44,6 +40,7 @@ pub async fn list_registration_tokens(
 pub async fn create_registration_token(uses_allowed: Option<u64>) -> Result<String, HttpError> {
     let body = CreateRegistrationTokenBody {
         usage_limit: uses_allowed.map(|value| value.min(u32::MAX as u64) as u32),
+        ..Default::default()
     };
     let resp: Result<
         coauth_admin_types::SingleOutcome<coauth_admin_types::UserRegistrationToken>,

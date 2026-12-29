@@ -85,7 +85,6 @@ fn parse_audit_time(value: &str) -> Option<Timestamp> {
     }
     value
         .parse::<arkret_canonical::Timestamp>()
-        .map(|dt| dt)
         .ok()
         .or_else(|| {
             CivilDateTime::strptime("%Y-%m-%dT%H:%M:%S", value)

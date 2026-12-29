@@ -5,19 +5,17 @@ use crate::components::ui::{self, View};
 use crate::utils::i18n::t;
 use crate::utils::net::error::HttpError;
 
-pub fn page(scope: &Scope, theme: sapid::Theme) -> impl Widget + use<> {
-    let config = ui::resource(scope, || async {
-        let config = crate::utils::net::config::load_runtime_config()
+pub fn configured(
+    scope: &Scope,
+    theme: sapid::Theme,
+    require_oauth: bool,
+    render: impl Fn(&Scope) -> View + 'static,
+) -> View {
+    let config = ui::resource(scope, move || async move {
+        crate::utils::net::config::load_runtime_config(require_oauth)
             .await
-            .map_err(|error| HttpError::message(error.to_string()))?;
-        crate::utils::storage::set_item("oauth_client_id", &config.oauth_client_id);
-        crate::utils::storage::set_item("coauth_public_url", &config.coauth_public_url);
-        crate::utils::net::telemetry::set_endpoint(&config.telemetry_endpoint);
-        Ok(config)
+            .map_err(|error| HttpError::message(error.to_string()))
     });
-    let warning = query("logout_warning")
-        .as_deref()
-        .and_then(logout_warning_message);
     let reload = config.clone();
     ui::reactive(config.data, move |scope, result| {
         if let Some(Err(error)) = result.as_ref() {
@@ -62,71 +60,72 @@ pub fn page(scope: &Scope, theme: sapid::Theme) -> impl Widget + use<> {
                 ],
             );
         }
-        let mut card: Vec<View> = Vec::new();
-        if let Some(warning) = warning.as_ref() {
-            card.push(Box::new(
-                sapid::alert("logout-warning")
-                    .theme(theme.clone())
-                    .severity(sapid::AlertSeverity::Warning)
-                    .content(warning.clone()),
-            ));
-        }
-        card.push(Box::new(
-            sapid::text()
-                .theme(theme.clone())
-                .class("auth-oauth-hint")
-                .variant(sapid::TextVariant::Muted)
-                .font_size(14.0)
-                .content(t("auth.oauth_hint")),
-        ));
         if result.is_some() {
-            card.push(ui::action_form(
-                scope,
-                theme.clone(),
-                t("auth.sign_in"),
-                vec![],
-                None,
-                |_| async { auth::start_oauth_login().await },
-                || {},
-            ));
+            render(scope)
         } else {
-            card.push(Box::new(
-                sapid::button()
-                    .theme(theme.clone())
-                    .label(t("auth.sign_in"))
-                    .loading(true)
-                    .enabled(false),
-            ));
+            Box::new(text().content(t("common.loading")))
         }
-        ui::auth_frame(
-            448.0,
-            vec![
-                ui::auth_brand(
-                    theme.clone(),
-                    "Arkret Admin".into(),
-                    t("auth.sign_in_subtitle"),
-                    false,
-                ),
-                Box::new(
-                    sapid::card()
-                        .theme(theme.clone())
-                        .class("auth-login-card")
-                        .shadow(sapid::ShadowSize::Small)
-                        .style(Style::new().padding(Edges::all(24.0)).gap(16.0))
-                        .fill(card),
-                ),
-                Box::new(
-                    sapid::text()
-                        .theme(theme.clone())
-                        .class("auth-footer")
-                        .variant(sapid::TextVariant::Muted)
-                        .font_size(12.0)
-                        .line_height(16.0)
-                        .content(t("auth.footer")),
-                ),
-            ],
-        )
     })
+}
+
+pub fn page(scope: &Scope, theme: sapid::Theme) -> View {
+    let warning = query("logout_warning")
+        .as_deref()
+        .and_then(logout_warning_message);
+    let mut card: Vec<View> = Vec::new();
+    if let Some(warning) = warning.as_ref() {
+        card.push(Box::new(
+            sapid::alert("logout-warning")
+                .theme(theme.clone())
+                .severity(sapid::AlertSeverity::Warning)
+                .content(warning.clone()),
+        ));
+    }
+    card.push(Box::new(
+        sapid::text()
+            .theme(theme.clone())
+            .class("auth-oauth-hint")
+            .variant(sapid::TextVariant::Muted)
+            .font_size(14.0)
+            .content(t("auth.oauth_hint")),
+    ));
+    card.push(ui::action_form(
+        scope,
+        theme.clone(),
+        t("auth.sign_in"),
+        vec![],
+        None,
+        |_| async { auth::start_oauth_login().await },
+        || {},
+    ));
+    ui::auth_frame(
+        448.0,
+        vec![
+            ui::auth_brand(
+                theme.clone(),
+                "Arkret Admin".into(),
+                t("auth.sign_in_subtitle"),
+                false,
+            ),
+            Box::new(
+                sapid::card()
+                    .theme(theme.clone())
+                    .class("auth-login-card")
+                    .shadow(sapid::ShadowSize::Small)
+                    .style(Style::new().padding(Edges::all(24.0)).gap(16.0))
+                    .fill(card),
+            ),
+            Box::new(
+                sapid::text()
+                    .theme(theme.clone())
+                    .class("auth-footer")
+                    .variant(sapid::TextVariant::Muted)
+                    .font_size(12.0)
+                    .line_height(16.0)
+                    .content(t("auth.footer")),
+            ),
+        ],
+    )
 }
 pub(super) fn query(name: &str) -> Option<String> {
     let search = web_sys::window()?.location().search().ok()?;

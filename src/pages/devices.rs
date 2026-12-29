@@ -12,9 +12,9 @@ pub fn page(scope: &Scope, theme: sapid::Theme) -> impl Widget + use<> {
         vec![("devices.search", "")],
         |q| async move {
             let response = crate::api::devices::list_devices(q.cursor(), 25, q.field(0)).await?;
-            let rows = response.devices.clone();
+            let rows = std::rc::Rc::new(response.devices);
             Ok(Document::default()
-                .section("Devices", &response.devices)?
+                .section("Devices", &rows)
                 .next(response.next_cursor)
                 .view(move |_, theme| {
                     p::table(

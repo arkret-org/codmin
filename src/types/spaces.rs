@@ -1,13 +1,6 @@
-//! Space container admin surface — contract-authoritative row plus the
-//! SPA-local hierarchy aggregate.
-//!
-//! The row is the shared `coland_contracts::admin::AdminSpaceView`
-//! (`GET /_coland/admin/spaces`). Per-space hierarchy is assembled
-//! client-side from the snapshot's `parent_space_id` fields; coland exposes
-//! no hierarchy endpoint, so [`SpaceHierarchy`] never appears on the wire.
-
-pub use coland_contracts::admin::{AdminSpaceView, SpaceHealth};
-use serde::{Deserialize, Serialize};
+pub use coland_contracts::admin::{
+    AdminSpaceView, SpaceHealth, SpaceHierarchy, SpaceHierarchyNode,
+};
 
 /// Display helpers for the shared [`SpaceHealth`].
 pub trait SpaceHealthExt {
@@ -24,33 +17,6 @@ impl SpaceHealthExt for SpaceHealth {
             SpaceHealth::Tombstoned => "spaces.health_tombstoned",
         }
     }
-}
-
-/// One node in the hierarchy tree derived from the admin Spaces snapshot.
-/// `parent` is at most one step up; `children` is the full set of
-/// immediate children found in the loaded snapshot.
-///
-/// SPA-local aggregate: it is assembled from [`AdminSpaceView`]s and never
-/// crosses the wire.
-#[derive(Debug, Clone, Serialize, Deserialize, Default)]
-pub struct SpaceHierarchy {
-    /// The Space this hierarchy is centered on.
-    pub space_id: String,
-    /// Display name for the centered Space.
-    pub name: String,
-    /// Single parent (Spaces have at most one immediate parent).
-    pub parent: Option<SpaceHierarchyNode>,
-    /// Direct children (no transitive descendants).
-    pub children: Vec<SpaceHierarchyNode>,
-}
-
-/// A single neighbouring node — kept compact since the full Space row
-/// lives behind the detail page.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Default)]
-pub struct SpaceHierarchyNode {
-    pub space_id: String,
-    pub name: String,
-    pub member_count: usize,
 }
 
 #[cfg(test)]
