@@ -175,16 +175,17 @@ replacement); plan for 5-10 minutes end-to-end including DNS TTLs.
 
 ## List pagination
 
-All admin list pages (`/devices`, `/spaces`,
-`/federation`) use cursor pagination as of Phase 5. The previous
-`page + total` model was migrated off because offset pagination forces
-the backend into an `O(N)` scan to compute `total` whenever the table
-gets large enough to matter; cursor pagination keeps next-page lookup
-at `O(1)` (an index seek on the keyset cursor).
+The SPA treats each list cursor as opaque. A missing or null
+`next_cursor` ends the list. Applying a different search restarts at the
+first page.
 
-The wire shape is a `data` array plus an optional `next_cursor`
-string. The SPA maintains a client-side cursor stack so "Previous"
-pops back to the prior cursor without re-requesting. Backends that
-haven't yet shipped `next_cursor` should simply omit it — the SPA
-treats absent `next_cursor` as "this is the last page" and disables
-the Next button.
+For `/_coland/admin/federation`, Coland filters literal operation and Realm
+ID substrings case-insensitively before paging in ascending operation ID
+order. Each page and its exact `total` share a database snapshot. The
+cursor represents an offset, so concurrent writes can affect later pages
+and counting may scan matching IDs. Restart a list opened before a server
+upgrade. Deploy Coland before Codmin.
+
+A detail request supplies only `operation_id`. A successful lookup returns
+one matching row or an empty collection with total zero. An invalid response
+or a storage failure is shown as an error with a retry action.

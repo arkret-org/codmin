@@ -381,3 +381,69 @@ test('space search is sent upstream and direct hierarchy navigation never scans 
   expect(calls.map(call => decodeURIComponent(call.pathname))).toEqual(['/_coland/admin/spaces/' + layoutIds.space]);
   expect(errors).toEqual([]);
 });
+
+test('federation detail uses one exact lookup at any position and distinguishes storage errors', async ({ page }) => {
+  await setupLayout(page);
+  const id = (position: number) => '0199a3a6-8000-7000-8000-' + position.toString().padStart(12, '0');
+  const requests: string[] = [];
+  let unavailable = false;
+  let wrongId = false;
+  await page.route('**/_coland/admin/federation**', route => {
+    const query = new URL(route.request().url()).searchParams;
+    const selected = query.get('operation_id');
+    requests.push(route.request().method() + ' ' + query.toString());
+    if (unavailable) return route.fulfill({ status: 503, body: 'Federation storage unavailable' });
+    const data = selected && selected <= id(10000) ? [{
+      kind: 'federation_operation', operation_id: wrongId ? id(5000) : selected, realm_id: layoutIds.realm,
+      operation_kind: 'create', canonical_kind: 'ak.message.create', strand_id: null, track: null,
+      digest: null, created_at: '2026-10-12T08:30:00.000Z',
+    }] : [];
+    return route.fulfill({ json: { data, total: data.length, next_cursor: null } });
+  });
+  for (const position of [1, 5000, 5001, 10000, 10001]) {
+    await page.goto('/federation/' + id(position));
+    if (position === 10001) await expect(page.getByText(/Federation operation not found/).first()).toBeVisible();
+    else {
+      await expect(page.getByText('Current state summary', { exact: true })).toBeVisible();
+      await expect(page.getByText(id(position), { exact: true }).first()).toBeVisible();
+    }
+    expect(requests.splice(0)).toEqual(['GET operation_id=' + id(position)]);
+  }
+  unavailable = true;
+  await page.goto('/federation/' + id(5001));
+  await expect(page.getByRole('button', { name: 'Retry', exact: true })).toBeVisible();
+  await expect(page.getByText(/Federation operation not found/)).toHaveCount(0);
+  expect(requests.splice(0)).toEqual(['GET operation_id=' + id(5001)]);
+  unavailable = false;
+  wrongId = true;
+  await page.getByRole('button', { name: 'Retry', exact: true }).click();
+  await expect(page.getByText(/Invalid federation operation detail response/).first()).toBeVisible();
+  expect(requests.splice(0)).toEqual(['GET operation_id=' + id(5001)]);
+  wrongId = false;
+  await page.getByRole('button', { name: 'Retry', exact: true }).click();
+  await expect(page.getByText('Current state summary', { exact: true })).toBeVisible();
+  expect(requests).toEqual(['GET operation_id=' + id(5001)]);
+});
+
+test('federation search filters the whole collection before pagination', async ({ page }) => {
+  const errors = await setupLayout(page);
+  const queries: URLSearchParams[] = [];
+  page.on('request', request => {
+    const url = new URL(request.url());
+    if (url.pathname === '/_coland/admin/federation') queries.push(url.searchParams);
+  });
+  await page.goto('/federation');
+  await expect(page.getByText('Total: 2', { exact: true })).toBeVisible();
+  await expect(page.getByText(layoutIds.secondOperation, { exact: true })).toHaveCount(0);
+  await page.getByRole('button', { name: 'Next', exact: true }).click();
+  await expect(page.getByText(layoutIds.secondOperation, { exact: true })).toBeVisible();
+  expect(queries.at(-1)?.get('cursor')).toBe('1');
+  await page.getByRole('textbox', { name: 'Search by operation or realm ID' }).fill('  ' + layoutIds.realm + '  ');
+  await page.getByRole('button', { name: 'Apply filters' }).click();
+  await expect(page.getByText('Total: 1', { exact: true })).toBeVisible();
+  expect(queries.at(-1)?.get('search')).toBe(layoutIds.realm);
+  expect(queries.at(-1)?.has('cursor')).toBe(false);
+  await expect(page.getByText(layoutIds.operation, { exact: true })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Previous', exact: true })).toBeDisabled();
+  expect(errors).toEqual([]);
+});

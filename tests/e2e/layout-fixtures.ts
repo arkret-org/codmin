@@ -385,9 +385,15 @@ export async function setupLayout(page: Page, { dark = false, language = 'en', d
       return reply({ space_id: id, name: center.name, parent: parent ? node(parent) : null,
         children: spaces.filter(row => row.parent_space_id === id).map(node) });
     }
-    // Federation detail deliberately scans this same listing (limit=100);
-    // coland exposes no per-operation detail endpoint.
-    if (path === '/_coland/admin/federation' && method === 'GET') return reply(collection(federation));
+    if (path === '/_coland/admin/federation' && method === 'GET') {
+      const id = url.searchParams.get('operation_id');
+      const search = (url.searchParams.get('search') ?? '').toLowerCase();
+      const matches = federation.filter(row => id !== null ? row.operation_id === id
+        : [row.operation_id, row.realm_id].some(value => value.toLowerCase().includes(search)));
+      const offset = Number(url.searchParams.get('cursor') ?? 0);
+      return reply({ data: matches.slice(offset, offset + 1), total: matches.length,
+        next_cursor: offset + 1 < matches.length ? String(offset + 1) : null });
+    }
     if (path === '/_coland/admin/media' && method === 'GET') return reply(collection(media));
     if (path === '/_coland/admin/media/statistics') return reply({ total_blobs: 46, total_size: 12943360, encrypted_count: 34, quarantined_count: 0, by_media_type: { 'image/png': { count: 34, total_size: 10485760 }, 'application/pdf': { count: 12, total_size: 2457600 } }, by_realm: { [layoutIds.realm]: { count: 34, total_size: 10485760 }, [layoutIds.secondRealm]: { count: 12, total_size: 2457600 } }, by_actor: mediaActors });
     if (path === '/_coland/admin/media/by-actor') return reply(collection(mediaActors));
